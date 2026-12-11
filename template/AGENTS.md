@@ -22,9 +22,8 @@ Use these procedures:
 - `.agents/skills/spctx-public-writing/SKILL.md` to write for readers outside this work.
 
 Change a protected input only when the request clearly means to. If a change would touch one as a side effect, say what would change and ask once. If an instruction conflicts with the scientific safeguards about what later work depends on, ask the user.
+<!-- spctx 0.1.0.dev29 -->
 <!-- END SPCTX PROJECT CONTEXT ROUTING v1 -->
-
-Read only what the current task needs. Do not scan every context or reference file.
 
 ## Project Essentials
 
@@ -35,7 +34,7 @@ Answer each line from this project. Delete a line that does not apply.
 - **Run and test**: [the exact commands and the working directory they need]
 - **Protected inputs**: [data, reference material, or curated decisions that must never be changed, renamed, moved, or deleted; give the reasons in `.context/project.md`]
 - **Conventions**: [code style, structure, and review rules, or a link to the file that holds them]
-- **Context tools**: [copy the `Context tools` line that `spctx init` prints, or say that `spctx` is not available here]. `spctx check .` reports what this project has set up; it passes no judgement. `spctx upgrade . --dry-run` shows what a newer `spctx` would change in packaged text. `spctx sync-index .` regenerates the context index.
+- **Context tools**: [copy the `Context tools` line that `spctx init` prints, or say that `spctx` is not available here]. `spctx check .` reports what this project has set up; it passes no judgment. `spctx upgrade . --dry-run` shows what a newer `spctx` would change in packaged text. `spctx sync-index .` regenerates the context index.
 
 ## Where Facts Live
 

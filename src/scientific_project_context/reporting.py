@@ -1074,10 +1074,12 @@ def render_human(report: Mapping[str, object]) -> str:
                 "(word-for-word only; a reworded copy is not detected)"
             )
             for passage in project_repeats[:REPEATED_PASSAGES_SHOWN]:
+                further = passage.get("further") or 0
+                suffix = f"; {further} further shared passages" if further else ""
                 lines.extend(
                     [
                         f"  - {passage['path']} repeats {passage['other']}",
-                        f"    - {passage['words']} words: \"{passage['passage']}\"",
+                        f"    - {passage['words']} words: \"{passage['passage']}\"{suffix}",
                     ]
                 )
             hidden = len(project_repeats) - REPEATED_PASSAGES_SHOWN

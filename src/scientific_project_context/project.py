@@ -29,6 +29,12 @@ SCIENTIFIC_PRACTICE_BEGIN = "<!-- BEGIN SPCTX SCIENTIFIC PRACTICE CORE v1 -->"
 SCIENTIFIC_PRACTICE_END = "<!-- END SPCTX SCIENTIFIC PRACTICE CORE v1 -->"
 CONTEXT_ROUTE_BEGIN = "<!-- BEGIN SPCTX PROJECT CONTEXT ROUTING v1 -->"
 CONTEXT_ROUTE_END = "<!-- END SPCTX PROJECT CONTEXT ROUTING v1 -->"
+# The version whose packaged text this package carries. Installed metadata is not
+# readable from a source checkout, so a test keeps this equal to `pyproject.toml`.
+PACKAGED_TEXT_VERSION = "0.1.0.dev29"
+# Each packaged region names the version that wrote it, so an older `spctx` can
+# tell newer text from text edited here.
+PACKAGE_STAMP = f"<!-- spctx {PACKAGED_TEXT_VERSION} -->"
 CONTEXT_ROUTE_BLOCK = "\n".join(
     (
         CONTEXT_ROUTE_BEGIN,
@@ -51,6 +57,7 @@ CONTEXT_ROUTE_BLOCK = "\n".join(
         "- `.agents/skills/spctx-public-writing/SKILL.md` to write for readers outside this work.",
         "",
         "Change a protected input only when the request clearly means to. If a change would touch one as a side effect, say what would change and ask once. If an instruction conflicts with the scientific safeguards about what later work depends on, ask the user.",
+        PACKAGE_STAMP,
         CONTEXT_ROUTE_END,
     )
 )
@@ -89,7 +96,15 @@ AGENT_SKILLS = (
     "spctx-scientific-change",
 )
 
-SKILL_TRIGGER_SEPARATOR = "Also use for requests such as:"
+# Versions before 0.1.0.dev29 wrote a colon after it, which YAML reads as the start
+# of a new field. `upgrade` removes that colon and keeps the phrasings.
+SKILL_TRIGGER_SEPARATOR = "Also use for requests such as"
+_EARLIER_SEPARATOR_RE = re.compile(r"\A" + re.escape(SKILL_TRIGGER_SEPARATOR) + r":[ \t]*")
+_STAMP_RE = re.compile(r"<!-- spctx (\S+) -->")
+# Only release numbers and a dev number: the forms this package has shipped.
+_VERSION_RE = re.compile(r"(\d+(?:\.\d+)*)(?:\.?dev(\d+))?")
+# Characters that cannot start a plain YAML scalar.
+_YAML_INDICATORS = frozenset(",[]{}#&*!|>%@`")
 
 
 @dataclass(frozen=True, slots=True)
@@ -576,6 +591,94 @@ def _planned_file(
     )
 
 
+def package_stamps(text: str) -> tuple[str, ...]:
+    """Return the versions named by whole-line package stamps in ``text``."""
+
+    return tuple(
+        match.group(1)
+        for line in text.splitlines()
+        if (match := _STAMP_RE.fullmatch(line.strip())) is not None
+    )
+
+
+def _version_key(version: str) -> tuple[tuple[int, ...], int, int] | None:
+    match = _VERSION_RE.fullmatch(version)
+    if match is None:
+        return None
+    release = tuple(int(part) for part in match.group(1).split("."))
+    while len(release) > 1 and release[-1] == 0:
+        release = release[:-1]
+    if match.group(2) is None:
+        return release, 1, 0
+    return release, 0, int(match.group(2))
+
+
+def newer_package_stamp(text: str) -> str | None:
+    """Return the newest stamped version above this package's own, if the text has one.
+
+    A version this package cannot parse is never treated as newer.
+    """
+
+    current = _version_key(PACKAGED_TEXT_VERSION)
+    newest: tuple[tuple[tuple[int, ...], int, int], str] | None = None
+    for version in package_stamps(text):
+        key = _version_key(version)
+        if key is None or current is None or key <= current:
+            continue
+        if newest is None or key > newest[0]:
+            newest = (key, version)
+    return newest[1] if newest else None
+
+
+def without_package_stamp(text: str) -> str:
+    """Drop package stamp lines, so text compares by content alone.
+
+    Text without a stamp is returned unchanged, which keeps the digests of
+    versions that shipped none valid.
+    """
+
+    lines = text.splitlines()
+    kept = [line for line in lines if _STAMP_RE.fullmatch(line.strip()) is None]
+    if len(kept) == len(lines):
+        return text
+    return "\n".join(kept).strip()
+
+
+def normalize_trigger_phrasings(phrasings: str) -> str:
+    """Drop the colon that earlier versions wrote after the trigger separator."""
+
+    return _EARLIER_SEPARATOR_RE.sub(SKILL_TRIGGER_SEPARATOR + " ", phrasings, count=1).rstrip()
+
+
+def description_yaml_problem(description: str) -> str | None:
+    """Name what would stop YAML reading a one-line description as plain text.
+
+    The reader in this package splits frontmatter lines by hand, so it accepts
+    descriptions that YAML parsers, and the agent hosts using them, reject or
+    cut short.
+    """
+
+    if description[:1] in {'"', "'"}:
+        return None  # A quoted value follows other rules, and reads as replaced text.
+    if description[:1] in _YAML_INDICATORS or re.match(r"[-?:](?:[ \t]|$)", description):
+        return f'it starts with "{description[:1]}", which YAML reads as syntax'
+    for pattern, problem in (
+        (r":[ \t]", "a colon followed by a space starts a new YAML field"),
+        (r"[ \t]#", "a space followed by # starts a YAML comment"),
+        (r":$", "a colon at the end starts a new YAML field"),
+    ):
+        match = re.search(pattern, description)
+        if match is None:
+            continue
+        start = max(match.start() - 20, 0)
+        end = match.end() + 20
+        excerpt = description[start:end]
+        before = "..." if start > 0 else ""
+        after = "..." if end < len(description) else ""
+        return f"{problem}: {before}{excerpt}{after}"
+    return None
+
+
 def parse_agent_skill_content(
     content: bytes,
     *,
@@ -654,7 +757,12 @@ def compare_agent_skill(installed: bytes, packaged: bytes) -> AgentSkillComparis
 
     return AgentSkillComparison(
         description=description,
-        body="exact" if installed_parts.body == packaged_parts.body else "modified",
+        body=(
+            "exact"
+            if without_package_stamp(installed_parts.body)
+            == without_package_stamp(packaged_parts.body)
+            else "modified"
+        ),
     )
 
 
@@ -1205,7 +1313,11 @@ def managed_block_state(
         raise OperationError("Packaged scientific contract block is invalid.")
     if state != "present":
         return state
-    return "exact" if block == expected_block else "modified"
+    return (
+        "exact"
+        if without_package_stamp(block) == without_package_stamp(expected_block)
+        else "modified"
+    )
 
 
 def _validate_sha256(value: str, *, label: str) -> None:

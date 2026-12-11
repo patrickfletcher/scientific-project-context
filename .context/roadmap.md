@@ -4,12 +4,13 @@ Purpose: explain the order of the next few product moves.
 Read when: planning beyond the current task.
 Update when: trial evidence changes the sequence or a real release effort begins.
 
-## Now - dev28 in Ordinary Work
+## Now - dev29 in Ordinary Work
 
-dev28 answers what several weeks of dev27 use and a predecessor system's report
-showed; [project.md](project.md#current-work) names its changes. The
+dev28 answered what several weeks of dev27 use and a predecessor system's
+report showed. dev29 fixes what moving four projects to dev28 exposed;
+[project.md](project.md#current-work) names its changes. The
 [evaluation plan](evaluation.md#next-useful-evidence) defines what to watch as
-projects move to dev28 and continue their normal work.
+projects move to dev29 and continue their normal work.
 
 Keep the packaged guidance and CLI stable during that period, apart from fixes
 for blocking problems. Root planning and context can be updated separately,

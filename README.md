@@ -40,6 +40,9 @@ out of the way.
 python -m pip install git+https://github.com/patrickfletcher/scientific-project-context.git
 ```
 
+Each release is tagged. To install a particular one, add its tag to the URL,
+for example `scientific-project-context.git@v0.1.0.dev29`.
+
 If your project's environment is managed with `uv sync`, either install `spctx`
 in a separate environment or sync with `uv sync --inexact`: an exact sync
 removes packages the project doesn't declare.
@@ -179,6 +182,7 @@ you can run them yourself too.
 | `spctx check <project>` | Reports what's set up and what isn't yet, without changing anything. It describes the project rather than grading it, and lists file paths and links in your instructions, context, and docs that point at nothing. `--inventory` measures each context document and lists the files that name it. `--json` gives the same report in machine-readable form. |
 | `spctx upgrade <project>` | Brings the project's packaged text up to the installed version, keeping your own wording and trigger phrasings. `--dry-run` shows each change first. It does not install `spctx` itself. |
 | `spctx sync-index <project>` | Regenerates `.context/index.md`, the list of context documents. `--dry-run` previews. |
+| `spctx show [<file>]` | Prints the packaged version of one starter file, such as `AGENTS.md`, for comparison with your copy. With no file, it lists the files it can print. |
 
 Add `--help` to any command for its options.
 
@@ -192,6 +196,13 @@ Then ask your agent to use the spctx-project-context skill to bring the project
 up to date. It runs `spctx upgrade`, which replaces only packaged text that an
 earlier version shipped, and then handles what needs judgment: anything you
 edited, and new suggestions for your own files. It reports what it changed.
+
+Packaged text carries a comment naming the version that wrote it, such as
+`<!-- spctx 0.1.0.dev29 -->`; Markdown previews hide it. From 0.1.0.dev29 on,
+an `spctx` that finds text from a newer version changes nothing and says to
+upgrade it. Earlier versions read that text as your edit. So upgrade `spctx` in
+every environment that runs it for the project, including one in a separate
+worktree.
 
 You can also ask the agent to do both, for example "There's a new version of
 scientific-project-context. Install it in this project's environment and bring

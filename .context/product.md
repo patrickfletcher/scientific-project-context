@@ -98,7 +98,7 @@ The four skills divide by the kind of work rather than by document type: establi
 
 Design \u2014 choosing what observation would discriminate between competing explanations \u2014 is deliberately left to people. It is the highest-leverage scientific moment and the one where a plausible generated answer does the most damage, so the contract asks for a discriminating check and an expected signal rather than offering a procedure for inventing them.
 
-Trigger descriptions ship generic. The packaged part, up to `Also use for requests such as:`, tracks the package: `upgrade` replaces it when it holds a recorded release's text. The project's own phrasings follow that separator, no command rewrites them, and `check` reads only their structure, so tuning them to the project's real vocabulary is safe; `spctx-project-context` includes that step. Current guidance identifies `description` as the routing contract, which makes project-specific phrasing the cheapest available accuracy improvement.
+Trigger descriptions ship generic. The packaged part, up to `Also use for requests such as`, tracks the package: `upgrade` replaces it when it holds a recorded release's text. The project's own phrasings follow that separator, no command rewrites them, and `check` reads only their structure, so tuning them to the project's real vocabulary is safe; `spctx-project-context` includes that step. Until dev29 the separator ended in a colon, which YAML reads as a new field when a space follows; 17 of 20 tuned skill files in the dev28 rollout failed to parse. The separator and its example now leave it out. Current guidance identifies `description` as the routing contract, which makes project-specific phrasing the cheapest available accuracy improvement.
 
 Every document under `.context/` is listed, so the index never has to be judged worth creating, and a project cannot end up with documents nobody can find. Earlier versions wrote the index only once several documents existed, read only `.context/` and one subfolder, and let a project write its own routes around the generated list; in T2 that produced a hand-written list beside the generated one, a third list in the compact file, and a fourth in a subfolder, while the generated one fell behind. A project-specific document should still be created directly when it is the clearest home. Current context sources begin with short `Purpose`, `Read when`, and `Update when` lines: the index shows the first two, and the third tells the next editor when the document needs changing.
 
@@ -191,7 +191,7 @@ packaged trigger categories from every skill description and nothing detected it
 
 | File | Tracks the installed package | Project-owned |
 | --- | --- | --- |
-| `.agents/skills/spctx-*/SKILL.md`, the four packaged skills | the body, and the description up to `Also use for requests such as:` | everything from that separator onward |
+| `.agents/skills/spctx-*/SKILL.md`, the four packaged skills | the body, and the description up to `Also use for requests such as` | everything from that separator onward |
 | Any other skill under `.agents/skills/` | nothing | everything |
 | `.claude/skills/spctx-*/SKILL.md` | the whole pointer, while it is still an unedited generated stub | an edited pointer: `upgrade` reports it and rewrites nothing, and `DH-SKILL-004` reports disagreement with its skill |
 | `.context/scientific-practice.md` | the marked core | everything outside the markers |
@@ -206,6 +206,13 @@ may maintain its own copy of a procedure or description; the cost of doing so
 stays visible instead of silent. No command rewrites a project-owned region.
 `spctx upgrade` replaces tracked regions only where they hold a recorded earlier
 package version, and keeps everything from the description separator onward.
+The one exception is the colon earlier versions put after the separator, which
+`upgrade` removes whenever it updates or confirms the packaged part, because
+hosts dropped the skills it broke.
+
+Each tracked region also carries a version line naming the release that wrote
+it, so from dev29 on, an older `spctx` stops rather than reading newer packaged
+text as the project's edit. `automation.md` describes how the lines are compared.
 
 This repository is the one project that cannot tune its own trigger
 descriptions. Its `.agents/skills/` copies must stay byte-identical to the

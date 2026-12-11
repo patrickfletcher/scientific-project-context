@@ -113,6 +113,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Emit a versioned JSON report.",
     )
+
+    show = subparsers.add_parser(
+        "show",
+        help="Print one packaged file as this version ships it, or list the packaged files.",
+    )
+    show.add_argument(
+        "path",
+        nargs="?",
+        help="Packaged file to print, such as AGENTS.md. Omit it to list them.",
+    )
     return parser
 
 
@@ -267,11 +277,41 @@ def _run_sync_index(
         return 2
 
 
+def _run_show(
+    args: argparse.Namespace,
+    *,
+    catalog: ResourceCatalog | None,
+    output: TextIO,
+    errors: TextIO,
+) -> int:
+    """Print packaged text, so comparing with it needs no extraction by hand."""
+
+    try:
+        loaded_catalog = catalog if catalog is not None else load_packaged_resources()
+    except (ResourceError, OSError, ValueError) as exc:
+        errors.write(f"spctx show: {exc}\n")
+        return 2
+    paths = [entry.relative_path for entry in loaded_catalog.starter_entries]
+    if args.path is None:
+        output.write("".join(f"{path}\n" for path in paths))
+        return 0
+    requested = args.path.replace("\\", "/").removeprefix("./")
+    if requested not in paths:
+        errors.write(
+            f"spctx show: {args.path} is not a packaged file. Packaged files:\n"
+            + "".join(f"  {path}\n" for path in paths)
+        )
+        return 2
+    output.write(loaded_catalog.get(f"template/{requested}").content.decode("utf-8"))
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
     catalog: ResourceCatalog | None = None,
     stdout: TextIO | None = None,
+    stderr: TextIO | None = None,
 ) -> int:
     """Run the CLI; an injected catalog keeps raw-source tests explicit."""
 
@@ -287,4 +327,7 @@ def main(
         return _run_sync_index(args, catalog=catalog, output=output)
     if args.command == "upgrade":
         return _run_upgrade(args, catalog=catalog, output=output)
+    if args.command == "show":
+        errors = stderr if stderr is not None else sys.stderr
+        return _run_show(args, catalog=catalog, output=output, errors=errors)
     parser.error(f"unknown command: {args.command}")  # pragma: no cover

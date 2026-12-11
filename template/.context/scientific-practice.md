@@ -102,6 +102,7 @@ Do not write that something stayed unchanged, did not happen, or was approved. R
 - Agent-drafted decisions about access, safety, licensing, ethics, or governance are proposals until the user confirms them.
 - When a result is depended on or published, report what was checked, what remains provisional or stale, and what judgment still needs review.
 - Treat clean structure and passing mechanical checks as ready for review. They are not scientific, ethical, legal, release, or publication approval.
+<!-- spctx 0.1.0.dev29 -->
 <!-- END SPCTX SCIENTIFIC PRACTICE CORE v1 -->
 
 ## This Project's Practice

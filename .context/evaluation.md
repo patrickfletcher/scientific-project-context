@@ -175,6 +175,20 @@ recorded separately from use; synthetic fixtures reproduced its CLI findings.
 | Predecessor | `check` stopped at eight missing-path and eight broken-link findings without saying so, read a `./` path from the root instead of the document's folder, skipped `../` paths and paths under the earlier `.design/` folder, checked no instruction file for missing paths, and checked links only in `AGENTS.md`. | dev28: complete findings in `--json` with a count of those hidden from human output, document-relative paths, an earlier-folder finding, and known instruction files. |
 | Predecessor | Its guidance routed by path to constraints and treated saved memories as claims to check. Some of its document openings grew into navigation and status lists. | dev28: routes may name paths; the packaged conflict order treats memories as shortcuts to check; long documents may open with a short answer that is rewritten, not appended. |
 
+On 2026-12-10, three of the author's projects and the collaborative project
+moved from dev27 to dev28. Two of the upgrades ran in separate Git worktrees,
+and in each a second session with another model checked the first. The evidence
+is the session transcripts, the projects' files, and reruns here.
+
+| Source | Observation | What changed |
+| --- | --- | --- |
+| Four | `upgrade` replaced three regions in each project, skipped none, and changed nothing on a second run. Every install came from the package's Git source; none installed the package by name from a public index. | Confirmed the mechanical upgrade and the install rule; no change. |
+| Four | Tuned descriptions followed the packaged example, `such as: "…"`, and YAML parsers reject a colon followed by a space there: 17 of 20 tuned skill files on the projects' main branches failed to parse. Two sessions found the tuned skills missing from the host's skill list. The line-based reader in `spctx` accepted them, so `check` never reported it. The form shipped in the first public release. | dev29: a separator without the colon, which `upgrade` converts; `check` reports descriptions YAML would reject or cut short. Earlier observations of automatic selection in tuned projects are confounded. |
+| Four | Every project's session extracted packaged text by hand to compare files: line ranges of `init --dry-run` output, the installed package folder, or a diff library. | dev29: `spctx show` prints one packaged file. |
+| Four | Every session retuned trigger phrasings while upgrading, though the upgrade steps only ask for a report. One dropped a phrasing the user wrote; one broke three valid descriptions by copying the example. | dev29: the example is valid, and tuning keeps a project's phrasings unless what they name is gone or the user agrees to drop them. |
+| One | A first pass deleted the packaged conflict opening as a restatement of the routing block, as the upgrade step's example invited, and did not say so. A second pass restored it. The packaged instruction file also repeated a routing line that the upgrade steps offer and then remove. | dev29: the upgrade steps keep the conflict opening and name each removed rule; the repeated line is gone. |
+| Two | In both sessions run in separate Git worktrees, the recorded environment did not work: its relative path did not resolve in one, and the other created a new environment, leaving the main checkout's `spctx` older. An older `spctx` reads newer packaged text as edited, and `--replace-edited` would revert it; reproduced here with dev27 on dev28 text. | dev29: packaged text names the version that wrote it, and an older `spctx` stops instead of judging it; the upgrade steps say to upgrade every environment. Releases are tagged. |
+
 ## Agent Skill Behavior Scenarios
 
 Use these scenarios for focused comparisons on Codex and Copilot Chat when a
@@ -236,18 +250,25 @@ the structural-only boundary intact.
 
 ## Next Useful Evidence
 
-### dev28 in Ordinary Work
+### dev29 in Ordinary Work
 
-Move the author's projects to dev28 as their work allows; include a
+Move the author's projects to dev29 as their work allows; include a
 colleague's project only with their agreement. Fixed evaluation prompts are not
-a prerequisite. Watch three distinctions the dev28 guidance draws:
+a prerequisite. The dev28 upgrades were not ordinary work, so watch the three
+distinctions the dev28 guidance draws:
 
 1. Routine exploration adds no review marker, review document, or evidence record.
 2. A requested consolidation keeps the support behind current answers, with a route to it, and needs no second blanket approval.
 3. Requested research notes stay notes; they do not become review markers or approval of a claim.
 
-Also watch whether the complete path findings help or add noise, especially
-those from instruction files and the earlier `.design/` folder.
+Also watch:
+
+- whether the complete path findings help or add noise, especially those from
+  instruction files and the earlier `.design/` folder;
+- whether replies repeat the skill announcement, the word "provisional", or the
+  limits of `check` where no reader could take a result as settled;
+- at upgrades, whether a version line ever stops an older `spctx`, and whether
+  anyone reads the version lines.
 
 When something revealing happens, keep a brief private note of the task, the
 agent's behavior, any user intervention, and the useful outcome or failure.
@@ -265,15 +286,13 @@ starting states to be informative.
 
 ### Other Evidence When Needed
 
-- The first upgrade where the user also asks for the install: whether the
-  session uses the recorded upgrade command, and never installs the package by
-  name from a public index.
 - Colleague trials and further author trials, recorded under the rules above:
   whether skills are found without being named, whether exploratory work stays
   cheap, whether the report lines prompt anything, and whether context upkeep
   costs less than it returns.
 - Whether the summary line for untuned skill descriptions prompts tuning without a request,
-  and whether tuned descriptions improve automatic selection.
+  and whether tuned skills, which YAML parsers accept from dev29, appear in the
+  host's skill list and are chosen without being named.
 - A CI workflow across the declared Python range and operating systems, including macOS, when the repository is prepared for sharing.
 - A project-local research notebook beside one investigation, tried outside
   the product: after a consolidation, whether another participant can recover

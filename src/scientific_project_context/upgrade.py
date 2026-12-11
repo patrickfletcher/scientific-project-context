@@ -5,9 +5,10 @@ block and the practice core between their markers, restores skill bodies,
 replaces the packaged part of each skill description while keeping the
 project's phrasings, keeps generated Claude pointers in step, and adds starter
 files a newer version ships. It replaces only text it recognizes as an earlier
-package version, unless told to replace edited text too. It never inserts a
-routing block, never edits anything outside these regions, and never follows a
-link. Judgment steps stay with the `spctx-project-context` skill.
+package version, unless told to replace edited text too, and stops at text a
+newer version wrote. It never inserts a routing block, never edits anything
+outside these regions, and never follows a link. Judgment steps stay with the
+`spctx-project-context` skill.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from .project import (
     CONTEXT_ROUTE_BEGIN,
     CONTEXT_ROUTE_BLOCK,
     CONTEXT_ROUTE_END,
+    PACKAGED_TEXT_VERSION,
     SCIENTIFIC_PRACTICE_BEGIN,
     SCIENTIFIC_PRACTICE_END,
     SCIENTIFIC_PRACTICE_PATH,
@@ -43,8 +45,11 @@ from .project import (
     build_claude_skill_stub,
     claude_skill_path,
     extract_managed_block,
+    newer_package_stamp,
+    normalize_trigger_phrasings,
     parse_agent_skill_content,
     plan_initialization,
+    without_package_stamp,
 )
 from .resources import ResourceCatalog
 
@@ -57,6 +62,9 @@ REPORTED = "reported"
 BLOCKED = "blocked"
 
 _DESCRIPTION_LINE_RE = re.compile(r"^description:[^\r\n]*", re.MULTILINE)
+_COLON_NOTE = (
+    "Removed the colon after the trigger separator, which YAML read as a new field."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +127,13 @@ def _with_newlines(text: str, newline: str) -> str:
     return normalized if newline == "\n" else normalized.replace("\n", "\r\n")
 
 
+def _newer_text(relative_path: str, newer: str) -> str:
+    return (
+        f"{relative_path} was written by spctx {newer}, newer than this spctx "
+        f"{PACKAGED_TEXT_VERSION}. Upgrade spctx in this environment, then rerun."
+    )
+
+
 def _diff(before: str, after: str, label: str) -> str:
     lines = difflib.unified_diff(
         before.replace("\r\n", "\n").splitlines(keepends=True),
@@ -176,7 +191,7 @@ def _plan_block(
                 UpgradeRegion(
                     relative_path, region, REPORTED, None,
                     "No routing block here. Adding one is the project's decision; "
-                    "`spctx init . --dry-run` prints it.",
+                    "`spctx show AGENTS.md` prints the packaged file that holds it.",
                     "",
                 )
             )
@@ -186,7 +201,11 @@ def _plan_block(
     if state != "present" or block is None:
         blocked.append(f"{relative_path} has duplicated, unbalanced, or out-of-order {region} markers.")
         return None
-    if block == packaged_block:
+    newer = newer_package_stamp(block)
+    if newer:
+        blocked.append(_newer_text(f"The {region} in {relative_path}", newer))
+        return None
+    if without_package_stamp(block) == without_package_stamp(packaged_block):
         regions.append(UpgradeRegion(relative_path, region, CURRENT, None, "", ""))
         return None
     version = earlier_package_version(history_key, block)
@@ -271,9 +290,14 @@ def plan_upgrade(
         except (OperationError, UnicodeDecodeError) as exc:
             blocked.append(f"{relative_path} is not a valid Agent Skill: {exc}")
             continue
+        newer = newer_package_stamp(installed.body)
+        if newer:
+            blocked.append(_newer_text(relative_path, newer))
+            continue
 
         new_content = content
-        if installed.body != packaged.body:
+        body_current = without_package_stamp(installed.body) == without_package_stamp(packaged.body)
+        if not body_current:
             version = earlier_package_version(f"skill:{name}", installed.body)
             diff = _diff(installed.body + "\n", packaged.body + "\n", f"{relative_path}: body")
             if version is not None or replace_edited:
@@ -298,8 +322,21 @@ def plan_upgrade(
             regions.append(UpgradeRegion(relative_path, "skill body", CURRENT, None, "", ""))
 
         prefix, separator, suffix = installed.description.partition(SKILL_TRIGGER_SEPARATOR)
-        project_phrasings = (separator + suffix).strip()
-        if prefix.strip() == packaged.description:
+        written_phrasings = (separator + suffix).strip()
+        project_phrasings = normalize_trigger_phrasings(written_phrasings)
+        colon_removed = project_phrasings != written_phrasings
+        kept_note = "This project's phrasings were kept." if project_phrasings else ""
+        if colon_removed:
+            kept_note = f"{_COLON_NOTE} {kept_note}"
+        if prefix.strip() == packaged.description and colon_removed:
+            description = prefix + project_phrasings
+            regions.append(
+                UpgradeRegion(
+                    relative_path, "skill description", REPLACED, None, kept_note,
+                    _diff(installed.description + "\n", description + "\n", f"{relative_path}: description"),
+                )
+            )
+        elif prefix.strip() == packaged.description:
             description = installed.description
             regions.append(UpgradeRegion(relative_path, "skill description", CURRENT, None, "", ""))
         else:
@@ -327,13 +364,15 @@ def plan_upgrade(
                 description = proposed
                 regions.append(
                     UpgradeRegion(
-                        relative_path, "skill description", REPLACED, version,
-                        "This project's phrasings were kept." if project_phrasings else "",
-                        diff,
+                        relative_path, "skill description", REPLACED, version, kept_note, diff,
                     )
                 )
         final_descriptions[name] = description
         if description != parse_agent_skill_content(new_content.encode("utf-8")).description:
+            if body_current:
+                # A rewritten file takes the packaged body, whose version line then
+                # also covers the packaged part of the description.
+                new_content = _with_newlines(packaged_bytes.decode("utf-8"), _newline(content))
             new_content = _set_description(new_content, description)
         if new_content != content:
             files.append(UpgradeFile(relative_path, content_bytes, identity, new_content.encode("utf-8")))

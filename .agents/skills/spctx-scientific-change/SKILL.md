@@ -156,3 +156,5 @@ Lead with what the work showed about the scientific question. Then report:
 Report the level you worked at in one line. Put logistics such as run time,
 memory, and retries last, or leave them to the run record. Do not generalize
 beyond the evidence.
+
+<!-- spctx 0.1.0.dev29 -->

@@ -110,7 +110,7 @@ this skill, and `spctx-scientific-change`.
 - **New project with the packaged `AGENTS.md`**: the route is active once initialization is applied.
 - **Retrofit**: keep the existing instructions. Compare them with the routing block that `spctx init` reports, and resolve real conflicts. Ask whoever maintains the instructions to approve adding only that block. Replace an earlier SPCTX routing block; do not add a second one.
 - **Existing context and procedures**: they stay usable while a requested conversion is planned. No flat layout or particular document names are required; keep names and folders that work. Renaming is not consolidation. Keep instructions for a host until their replacement has worked in a real session.
-- **After a retrofit's route is active**: offer the packaged instruction sections one at a time, rewritten for this project. The user may refuse any of them. `spctx init . --dry-run` prints the packaged file. Start with `Project Essentials`. Link to an existing conventions file instead of restating it, and keep no second copy of the instruction file.
+- **After a retrofit's route is active**: offer the packaged instruction sections one at a time, rewritten for this project. The user may refuse any of them. `spctx show AGENTS.md` prints the packaged file. Start with `Project Essentials`. Link to an existing conventions file instead of restating it, and keep no second copy of the instruction file.
 - **Skill discovery**: confirm that the agents in use discover `.agents/skills/`. A file that exists is not evidence of behavior.
 - **Claude Code**: it reads nothing under `.agents/`, and it reads `AGENTS.md` only when no `CLAUDE.md` exists above the working directory. `spctx init . --claude` adds pointer skills under `.claude/skills/` with the same descriptions. If a `CLAUDE.md` exists, ask whoever maintains it to add an `@AGENTS.md` import line instead of a second copy of the instructions.
 - **Other hosts**: other skill layouts are outside what this system manages. Never copy a procedure body to reach another host.
@@ -320,14 +320,24 @@ came from, or ask. Never install this package by name from a public package
 index: it is not published there, and whoever registers that name would be
 installed instead.
 
+Upgrade every environment that runs `spctx` for this project. An older `spctx`
+may read newer packaged text as edited, and `--replace-edited` would revert it.
+A separate Git worktree does not copy an environment inside the main checkout.
+Run that environment's `spctx` on the worktree rather than creating another;
+`git worktree list` shows where the main checkout is.
+
+Packaged text written by `spctx` 0.1.0.dev29 or later ends with a line such as
+`<!-- spctx 0.1.0.dev29 -->`. If that version is newer than `spctx --version`,
+upgrade `spctx` first.
+
 1. If this skill's own body differs from the packaged one, run `spctx upgrade .` first. Then follow the rest of this section from the restored copy. The steps in an older copy belong to the version it came from.
 2. Run `spctx upgrade . --dry-run` and read the plan. It replaces only text it recognizes as an earlier packaged version. That covers the routing block, the practice core, skill bodies, and the packaged part of each description. It keeps the project's trigger phrasings, updates generated Claude pointers, and adds missing starter files. Then run `spctx upgrade .`.
 3. For each region it skipped as edited, read its diff. Move any wording the project wants to keep to the project's own section, the instruction file, or `.context/`. Then rerun with `--replace-edited`, or leave the region and say why.
-4. Compare the rest of the instruction file with the packaged one, which `spctx init . --dry-run` prints. Offer packaged lines that this project's file lacks, one section at a time, in the packaged wording. The user may refuse any. Skip what the project has replaced with its own rule.
-5. Compare the rest of the practice file with the packaged one, which `spctx init . --dry-run` prints when they differ. Offer changed lines as in step 4. Leave the project's own section and answered prompts alone.
+4. Compare the rest of the instruction file with the packaged one, which `spctx show AGENTS.md` prints. Offer packaged lines that this project's file lacks, one section at a time, in the packaged wording. The user may refuse any. Skip what the project has replaced with its own rule.
+5. Compare the rest of the practice file with the packaged one, which `spctx show .context/scientific-practice.md` prints. Offer changed lines as in step 4. Leave the project's own section and answered prompts alone.
 6. If `.context/project.md` still uses the field title `What later work relies on`, offer to rename it to `What later work depends on`. `spctx check` reads both.
 7. Resolve what `spctx check .` reports about the index. Run `spctx sync-index .` if the list is out of date. If it reports project text in a file the package generates or does not use, move what is still needed into context. Then delete that file.
-8. Read the whole instruction file, not only the sections you edited. Remove any rule it states twice, once there and once in a skill or context document. Wording an earlier version left behind is not project policy. A project may have written its own section that restates the routing block, such as an exploratory default or rules on when to ask. Keep the lines specific to this project, and delete the restatement. A restatement for a different reader or moment is not a duplicate.
+8. Read the whole instruction file, not only the sections you edited. Remove any rule it states twice, once there and once in a skill or context document. Wording an earlier version left behind is not project policy. A project may have written its own section that restates the routing block, such as an exploratory default or rules on when to ask. Keep the lines specific to this project, and delete the restatement. Keep the opening paragraph of `When Guidance Conflicts`, in packaged or project wording, because it limits the numbered order below it. A restatement for a different reader or moment is not a duplicate.
 9. List what earlier versions of this system left in the project's own text and code, with counts and places:
    - role titles used for people instead of names or "the user";
    - approval, sign-off, and gate wording;
@@ -339,7 +349,7 @@ installed instead.
 10. Re-run `spctx check .`. Report each of these on its own line:
     - what `spctx upgrade` replaced and skipped;
     - the lines you offered, and their outcome;
-    - the duplicated rules you removed or kept;
+    - each duplicated rule you removed or kept, and where it still lives;
     - whether each skill description carries this project's phrasings;
     - what step 9 found, and anything the project must decide.
 
@@ -385,20 +395,23 @@ vocabulary this project's people actually use. Once the domain is clear, add it.
 Keep the packaged description exactly as it is. After the separator, append
 three to six real example requests from this project:
 
-    description: <packaged text, unchanged> Also use for requests such as: "exclude these samples", "change the smoothing window", "refit the decay model".
+    description: <packaged text, unchanged> Also use for requests such as "exclude these samples", "change the smoothing window", "refit the decay model".
 
-Use the words a contributor here would type. Keep the whole description under
-1024 characters, and keep the `name` matching its directory. Then run
-`spctx upgrade .`: it copies each tuned description into its generated Claude
-pointer.
+Use the words a contributor here would type. Keep a colon followed by a space,
+and a space followed by `#`, out of the description. YAML reads the first as a
+new field, and hosts may skip the skill. It reads the second as the start of a
+comment and drops the rest. Keep the whole description under 1024 characters,
+and keep the `name` matching its directory. Then run `spctx upgrade .`: it
+copies each tuned description into its generated Claude pointer.
 
 Do not rewrite or shorten the packaged part. It carries the general trigger
 categories and later packaged improvements.
 
 Everything from the separator onward is the project's and survives an upgrade.
-`spctx check` reports how many descriptions carry project phrasings. Keep project
-facts out of the body, which is packaged too. Propose the edit, and let the user
-confirm the vocabulary.
+When you retune, keep existing phrasings unless they name something that no
+longer exists, or the user agrees to drop them. `spctx check` reports how many
+descriptions carry project phrasings. Keep project facts out of the body, which
+is packaged too. Propose the edit, and let the user confirm the vocabulary.
 
 ## 12. Review Context
 
@@ -427,3 +440,5 @@ Report the activation state, the context established or refreshed, open
 questions that matter, and context documents created, retired, or deliberately
 not created. End with the next meaningful step. Do not claim scientific or
 release readiness from documentation structure alone.
+
+<!-- spctx 0.1.0.dev29 -->

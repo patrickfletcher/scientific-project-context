@@ -1,12 +1,12 @@
 """Regenerate the earlier-package-text digests from release commits.
 
-Run from the repository root after a release is tagged, listing every release
-whose text `check` and `upgrade` should recognize:
+Run from the repository root after a release is tagged, listing by tag every
+release whose text `check` and `upgrade` should recognize:
 
-    python tools/record_release_digests.py 8315b53=0.1.0.dev22 v0.1.0.dev23=0.1.0.dev23 ...
+    python tools/record_release_digests.py v0.1.0.dev22=0.1.0.dev22 v0.1.0.dev23=0.1.0.dev23 ...
 
 It reads the packaged files at each ref with `git show`, hashes each tracked
-region exactly as the package does, and rewrites
+region exactly as the package does, without its version line, and rewrites
 `src/scientific_project_context/history.py`. Never list the current source
 version: text it still ships must not read as earlier.
 """
@@ -29,6 +29,7 @@ from scientific_project_context.project import (  # noqa: E402
     SKILL_TRIGGER_SEPARATOR,
     extract_managed_block,
     parse_agent_skill_content,
+    without_package_stamp,
 )
 
 HISTORY = ROOT / "src" / "scientific_project_context" / "history.py"
@@ -37,14 +38,17 @@ HEADER = '''"""Recognize text that an earlier package version shipped in a track
 A project that has not upgraded, or a branch that merged an older copy, holds the
 packaged text of an earlier version rather than its own edits. Naming that
 version turns "this differs" into "the upgrade replaces this". Digests are of the
-region text with LF line endings, taken from this repository's release commits
-by `tools/record_release_digests.py`; versions before 0.1.0.dev22 are not
-recorded. Regenerate this file with that tool; do not edit it by hand.
+region text with LF line endings and without its version line, taken from this
+repository's release commits by `tools/record_release_digests.py`; versions
+before 0.1.0.dev22 are not recorded. Regenerate this file with that tool; do not
+edit it by hand.
 """
 
 from __future__ import annotations
 
 import hashlib
+
+from .project import without_package_stamp
 
 # Region key -> SHA-256 of the packaged region text -> versions that shipped it.
 '''
@@ -57,7 +61,8 @@ def region_digest(text: str) -> str:
 def earlier_package_version(region: str, text: str) -> str | None:
     """Return the earlier package version that shipped this exact region text, if any."""
 
-    versions = EARLIER_PACKAGED_REGIONS.get(region, {}).get(region_digest(text))
+    digest = region_digest(without_package_stamp(text))
+    versions = EARLIER_PACKAGED_REGIONS.get(region, {}).get(digest)
     if not versions:
         return None
     if len(versions) == 1:
@@ -87,7 +92,7 @@ def collect(releases: list[tuple[str, str]]) -> dict[str, dict[str, list[str]]]:
     def add(key: str, text: str | None, version: str) -> None:
         if text is None:
             return
-        versions = table.setdefault(key, {}).setdefault(digest(text), [])
+        versions = table.setdefault(key, {}).setdefault(digest(without_package_stamp(text)), [])
         if version not in versions:
             versions.append(version)
 

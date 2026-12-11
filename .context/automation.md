@@ -26,7 +26,8 @@ publication readiness.
 | `spctx init` | Infer new/retrofit mode, install the exact eight-file starter including four canonical Agent Skills and an index listing any context documents already present, optionally add `.claude/skills/` pointer skills with `--claude`, retain occupied regular files, and report the activation and semantic handoff. | Never overwrites or merges project instructions or occupied skills and never initializes scientific meaning; unsafe structure blocks. |
 | `spctx check` | Report starter integrity, scientific-practice core integrity, Agent Skill structure, pointer-skill agreement, context-index integrity, review markers, compact routing guidance, and missing paths and link targets in instruction files, context, and public docs. `--diff` shows how packaged regions differ; `--inventory` measures each context document and lists every file that names one. | Read-only; does not judge project meaning, prose adequacy, or repository organization. |
 | `spctx sync-index` | Regenerate `.context/index.md`: the packaged heading, then a link to every Markdown file under `.context/` with the `Purpose` and `Read when` lines from its top. | Derives entries only from current regular UTF-8 files; never discards text a project added to the index, and stops with instructions instead. |
-| `spctx upgrade` | Replace packaged text that matches a recorded earlier version: the routing block and practice core between their markers, skill bodies, and the packaged part of each description, keeping the project's phrasings. Regenerate Claude pointers that are still the generated stub, and add missing starter files. `--dry-run` shows each diff; `--replace-edited` also replaces regions the project edited. | Never inserts a routing block, edits outside these regions, follows a link, or installs `spctx`. Duplicated or unbalanced markers block the whole run. |
+| `spctx upgrade` | Replace packaged text that matches a recorded earlier version: the routing block and practice core between their markers, skill bodies, and the packaged part of each description, keeping the project's phrasings and removing the colon earlier versions put after the trigger separator. Regenerate Claude pointers that are still the generated stub, and add missing starter files. `--dry-run` shows each diff; `--replace-edited` also replaces regions the project edited. | Never inserts a routing block, edits outside these regions, follows a link, or installs `spctx`. Duplicated or unbalanced markers, or text a newer `spctx` wrote, block the whole run. |
+| `spctx show` | Print one packaged starter file, or list them, so a comparison with the project's copy needs no extraction by hand. | Reads only the installed package; an unknown path exits 2 with the list. |
 
 Three repository-only tools support maintainers and are not part of the
 installed CLI: `tools/record_release_digests.py` regenerates `history.py` from
@@ -52,6 +53,17 @@ portable `name` and `description` YAML frontmatter followed by its complete
 procedure. Initialization and health validate this bounded structure, including
 the directory-matching name, but do not interpret the prose. Existing skill
 bytes are retained and reported for review.
+
+The structural reader splits frontmatter lines by hand, so it accepted
+descriptions that YAML parsers reject. The dev28 rollout showed the cost: tuned
+descriptions copied the packaged example `such as: "…"`, 17 of 20 tuned skill
+files failed to parse, and hosts dropped the skills from their lists while
+`check` reported nothing. `DH-SKILL-006` now reports, as `broken`, a description
+with a colon followed by a space, a space followed by `#`, a trailing colon, or
+a leading YAML indicator. It names the first one with its surrounding text.
+`DH-SKILL-004` reports the same problem in a pointer's description. Since
+dev29 the separator is `Also use for requests such as`, with no colon, and
+`upgrade` converts the earlier form when the packaged part is intact.
 
 `--claude` additionally plans one generated pointer per skill under
 `.claude/skills/`, because Claude Code reads no path under `.agents/`. A pointer
@@ -166,16 +178,47 @@ the upgrade asks projects to delete the restatement.
 
 `history.py` holds the SHA-256 of the routing block, the practice core, and each
 skill body and the packaged part of each description, as every release from
-0.1.0.dev22 shipped them. `tools/record_release_digests.py` regenerates the file
-from release refs. When a tracked region matches one exactly, `check`
+0.1.0.dev22 shipped them, taken without any version line.
+`tools/record_release_digests.py` regenerates the file from release tags. When
+a tracked region matches one exactly, `check`
 names that version: `DH-PRACTICE-001` becomes `unfinished` with an upgrade
 message instead of `broken`, `DH-ROUTE-004` and `DH-SKILL-003` name the version,
 and the state carries `earlier_package_text`, rendered as one summary line. This
 separates a project that has not upgraded, or a branch that merged an older
 copy, from a project that edited a tracked region. Record each release after
-its release commit; versions before dev22 are not recorded, so their text reads as
+tagging it; versions before dev22 are not recorded, so their text reads as
 edited and needs `--replace-edited` after review. `spctx upgrade` uses the same
 table.
+
+## Version Lines
+
+The digests cover only versions older than the installed `spctx`. In the dev28
+rollout, sessions in separate worktrees ran an older `spctx` than the text they
+held, and it read the newer text as edited; `--replace-edited` would have
+reverted it. Since dev29, each tracked region carries a version line,
+`<!-- spctx VERSION -->`, naming the release that wrote it. In the routing block
+and practice core it is the line before the end marker; each skill ends with
+it. A version line is a whole line, so prose that quotes one is not one.
+
+Every comparison with packaged text or recorded digests ignores version lines,
+so a dev29 region without its line is the dev28 text, and earlier digests stay
+valid. `upgrade` never rewrites a file only to change a version line: a region
+it leaves unchanged keeps an older line or none, which avoids churn and merge
+conflicts at every release. When it rewrites a skill file for any reason, it
+writes the packaged file with the project's description.
+
+A version line newer than the installed `spctx` means another version wrote the
+region, whatever its content. `upgrade` stops with exit 2, also with
+`--dry-run` and `--replace-edited`, and says to upgrade `spctx` in this
+environment. `check` reports `DH-VERSION-001`, `unfinished`, in place of
+`DH-PRACTICE-001`, `DH-ROUTE-004`, `DH-SKILL-002`, and `DH-SKILL-003` for that
+region; `DH-SKILL-006` still runs. Versions compare by release numbers, then dev
+number, and one this code cannot parse is never newer. dev28 and older ignore
+version lines and read text that carries one as edited, which upgrading every
+environment first avoids.
+
+Releases from dev22 on are tagged `vVERSION`, so a tag pins an install and the
+digest tool reads releases by tag.
 
 ## Report Scope
 
@@ -185,8 +228,8 @@ is present, how many starter prompts remain, and the other state lines below.
 the versioned scientific-practice core is an ongoing risk rather than a setup
 step. Every package version that changes the core also produces it in each
 adopting project, so since dev23 its text names a package update as one cause
-and points to the core `init --dry-run` prints, instead of asking the project to
-review changes it never made. Its kind stays `broken` while the report fields
+and points to the packaged core, which `spctx show` prints since dev29, instead
+of asking the project to review changes it never made. Its kind stays `broken` while the report fields
 are held still for the trials.
 
 The context-adoption block appears only in the `init` report, where activation

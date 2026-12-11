@@ -21,6 +21,7 @@ from .project import (
     CONTEXT_README_PATH,
     DRAFT_CONTEXT_MARKER,
     KNOWN_INSTRUCTION_PATHS,
+    PACKAGED_TEXT_VERSION,
     PROJECT_CONTEXT_PATH,
     SCIENTIFIC_PRACTICE_BEGIN,
     SCIENTIFIC_PRACTICE_END,
@@ -36,14 +37,17 @@ from .project import (
     compare_agent_skill,
     context_index_frame,
     context_index_frame_state,
+    description_yaml_problem,
     discover_specialized_owners,
     extract_context_guidance,
     extract_managed_block,
     managed_block_state,
+    newer_package_stamp,
     parse_agent_skill_content,
     read_context_guidance_lines,
     rewrite_context_inventory,
     validate_agent_skill_content,
+    without_package_stamp,
 )
 from .resources import (
     CONTEXT_INDEX_PATH,
@@ -653,6 +657,24 @@ def check_agent_skills(
                 )
             )
             continue
+        problem = description_yaml_problem(parse_agent_skill_content(content).description)
+        if problem:
+            findings.append(
+                Finding(
+                    "DH-SKILL-006",
+                    BROKEN,
+                    "agent-skill",
+                    relative_path,
+                    None,
+                    "Agent Skill description is not valid YAML, so agent hosts may skip this "
+                    "skill or read only part of its description.",
+                    problem,
+                    relative_path,
+                    f'Run `spctx upgrade .`, which removes the colon after "{SKILL_TRIGGER_SEPARATOR}" '
+                    "when the packaged part is intact. Reword any other colon followed by a "
+                    "space, or space followed by `#`.",
+                )
+            )
         check_agent_skill_drift(catalog, relative_path, content, findings)
 
 
@@ -671,8 +693,13 @@ def check_agent_skill_drift(
     """
 
     try:
+        installed_body = parse_agent_skill_content(content).body
         comparison = compare_agent_skill(content, _catalog_content(catalog, relative_path))
     except (KeyError, OperationError):
+        return
+    newer = newer_package_stamp(installed_body)
+    if newer:
+        findings.append(_newer_text_finding("agent-skill", relative_path, "skill", newer))
         return
 
     if comparison.description not in {"packaged", "extended"}:
@@ -707,11 +734,15 @@ def check_agent_skill_drift(
         )
         if relative_path == agent_skill_path("spctx-project-context"):
             # An upgrade follows this copy's own steps, so an old copy runs an old upgrade.
+            restore = (
+                "Run `spctx upgrade .` to restore the packaged body"
+                if earlier_body
+                else f"Restore the packaged body, which `spctx show {relative_path}` prints,"
+            )
             next_action = (
-                "Restore the packaged body from `spctx init . --dry-run` before upgrading, "
-                "and follow the upgrade steps in the restored copy: the steps in this one "
-                "belong to the version it came from. Keep project facts in the instruction "
-                "file or `.context/`."
+                f"{restore} before upgrading, and follow the upgrade steps in the restored "
+                "copy: the steps in this one belong to the version it came from. Keep "
+                "project facts in the instruction file or `.context/`."
             )
         findings.append(
             Finding(
@@ -730,6 +761,23 @@ def check_agent_skill_drift(
                 next_action,
             )
         )
+
+
+def _newer_text_finding(category: str, path: str, label: str, newer: str) -> Finding:
+    """Report text a newer `spctx` wrote, which this version cannot judge."""
+
+    return Finding(
+        "DH-VERSION-001",
+        UNFINISHED,
+        category,
+        path,
+        None,
+        f"This {label} was written by spctx {newer}, newer than this spctx "
+        f"{PACKAGED_TEXT_VERSION}, so this check cannot judge it.",
+        f"version line: spctx {newer}",
+        path,
+        f"Upgrade `spctx` in this environment to {newer} or later, then rerun the check.",
+    )
 
 
 def _catalog_content(catalog: ResourceCatalog, relative_path: str) -> bytes:
@@ -790,6 +838,24 @@ def check_claude_skill_pointers(root: Path, findings: list[Finding]) -> None:
                     relative_path,
                     "Restore valid name and description YAML frontmatter plus a body that routes to "
                     f"`{canonical_relative}`, or remove the file.",
+                )
+            )
+            continue
+        problem = description_yaml_problem(parse_agent_skill_content(content).description)
+        if problem:
+            findings.append(
+                Finding(
+                    "DH-SKILL-004",
+                    UNFINISHED,
+                    "agent-skill",
+                    relative_path,
+                    None,
+                    "Claude pointer skill description is not valid YAML, so Claude Code may "
+                    "skip it or read only part of it.",
+                    problem,
+                    relative_path,
+                    "Run `spctx upgrade .`. It fixes the separator in the skill and "
+                    "regenerates this pointer if it is still the generated one.",
                 )
             )
             continue
@@ -903,8 +969,8 @@ def _uninspected_context_adoption() -> ContextAdoption:
     )
 
 
-def _earlier_region_version(root: Path, region: str) -> str | None:
-    """Name the earlier package version whose text a tracked region still holds."""
+def _region_block(root: Path, region: str) -> str | None:
+    """Return the marked block of a tracked region, if the project has one."""
 
     if region == "routing":
         path, begin, end = root / "AGENTS.md", CONTEXT_ROUTE_BEGIN, CONTEXT_ROUTE_END
@@ -920,7 +986,14 @@ def _earlier_region_version(root: Path, region: str) -> str | None:
         return None
     if state != "present" or block is None:
         return None
-    return earlier_package_version(region, block)
+    return block
+
+
+def _earlier_region_version(root: Path, region: str) -> str | None:
+    """Name the earlier package version whose text a tracked region still holds."""
+
+    block = _region_block(root, region)
+    return earlier_package_version(region, block) if block is not None else None
 
 
 def _earlier_description_version(skill_name: str, content: bytes) -> str | None:
@@ -960,7 +1033,10 @@ def inspect_earlier_regions(
     ):
         if state != "modified":
             continue
-        version = _earlier_region_version(root, region)
+        block = _region_block(root, region)
+        if block is None or newer_package_stamp(block):
+            continue
+        version = earlier_package_version(region, block)
         if version:
             found.append(EarlierRegion(path, label, version))
     for skill_name in AGENT_SKILLS:
@@ -971,6 +1047,8 @@ def inspect_earlier_regions(
                 continue
             content = path.read_bytes()
             comparison = compare_agent_skill(content, _catalog_content(catalog, relative_path))
+            if newer_package_stamp(parse_agent_skill_content(content).body):
+                continue
         except (OSError, KeyError, OperationError):
             continue
         if comparison.body == "modified":
@@ -996,12 +1074,20 @@ def check_practice_core(
     could hold every file, route nothing, and still be told it was fine.
     """
 
+    core_block = _region_block(root, "practice_core")
+    newer_core = newer_package_stamp(core_block) if core_block is not None else None
     earlier_core = (
         _earlier_region_version(root, "practice_core")
-        if adoption.practice_core == "modified"
+        if adoption.practice_core == "modified" and not newer_core
         else None
     )
-    if earlier_core:
+    if newer_core:
+        findings.append(
+            _newer_text_finding(
+                "scientific-practice", SCIENTIFIC_PRACTICE_PATH, "scientific-practice core", newer_core
+            )
+        )
+    elif earlier_core:
         findings.append(
             Finding(
                 "DH-PRACTICE-001",
@@ -1012,7 +1098,7 @@ def check_practice_core(
                 f"The scientific-practice core is the text package version {earlier_core} shipped; the installed package ships a newer one.",
                 f"managed core state: earlier package text ({earlier_core})",
                 SCIENTIFIC_PRACTICE_PATH,
-                "Upgrade: replace the marked section with the packaged core that `spctx init . --dry-run` prints.",
+                "Run `spctx upgrade .`.",
             )
         )
     elif adoption.practice_core == "modified":
@@ -1026,7 +1112,7 @@ def check_practice_core(
                 "The scientific-practice core differs from the installed package, either because the package was updated or because the marked section was edited here.",
                 f"managed core state: {adoption.practice_core}",
                 SCIENTIFIC_PRACTICE_PATH,
-                "Replace the marked section with the packaged core that `spctx init . --dry-run` prints; move any wording this project wants to keep below the markers first.",
+                f"Replace the marked section with the packaged core that `spctx show {SCIENTIFIC_PRACTICE_PATH}` prints; move any wording this project wants to keep below the markers first.",
             )
         )
     elif adoption.practice_core != "exact":
@@ -1040,14 +1126,18 @@ def check_practice_core(
                 "The versioned scientific-practice core is missing or malformed.",
                 f"managed core state: {adoption.practice_core}",
                 SCIENTIFIC_PRACTICE_PATH,
-                "Restore one marked core from the text `spctx init . --dry-run` prints; keep your own additions outside the markers.",
+                f"Restore one marked core from the text `spctx show {SCIENTIFIC_PRACTICE_PATH}` prints; keep your own additions outside the markers.",
             )
         )
 
+    route_block = _region_block(root, "routing")
+    newer_route = newer_package_stamp(route_block) if route_block is not None else None
     earlier_route = (
         _earlier_region_version(root, "routing") if adoption.agent_route == "modified" else None
     )
-    if adoption.agent_route in {"modified", "invalid"}:
+    if newer_route:
+        findings.append(_newer_text_finding("routing", "AGENTS.md", "routing block", newer_route))
+    elif adoption.agent_route in {"modified", "invalid"}:
         findings.append(
             Finding(
                 "DH-ROUTE-004",
@@ -1911,7 +2001,11 @@ def diff_managed_regions(
         state, block = extract_managed_block(
             read_text(agents), CONTEXT_ROUTE_BEGIN, CONTEXT_ROUTE_END
         )
-        if state == "present" and block is not None and block != CONTEXT_ROUTE_BLOCK:
+        if (
+            state == "present"
+            and block is not None
+            and without_package_stamp(block) != without_package_stamp(CONTEXT_ROUTE_BLOCK)
+        ):
             differences.append(
                 ManagedDifference(
                     path="AGENTS.md",
@@ -1939,7 +2033,7 @@ def diff_managed_regions(
             ("description", comparison.description, packaged.description, installed.description),
             ("body", comparison.body, packaged.body, installed.body),
         ):
-            if packaged_text == installed_text:
+            if without_package_stamp(packaged_text) == without_package_stamp(installed_text):
                 continue
             differences.append(
                 ManagedDifference(

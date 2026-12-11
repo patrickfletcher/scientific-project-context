@@ -12,7 +12,7 @@ TEMPLATE = ROOT / "template"
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from scientific_project_context import health  # noqa: E402
+from scientific_project_context import health, project  # noqa: E402
 import style_metrics  # noqa: E402
 
 INLINE_CODE = re.compile(r"`[^`\n]*`")
@@ -262,6 +262,46 @@ class ScientistFacingStarterContractTests(unittest.TestCase):
         skill = self.read(".agents/skills/spctx-project-context/SKILL.md")
         self.assertIn("use `spctx-public-writing` instead", skill)
         self.assertIn("## 11. Tune the Skill Triggers to This Project", skill)
+        self.assertIn(
+            "keep existing phrasings unless they name something that no longer exists",
+            " ".join(skill.split()),
+        )
+
+    def test_packaged_and_example_descriptions_are_valid_yaml(self) -> None:
+        """Every tuned description copied an example whose colon YAML reads as a new field."""
+
+        skill = self.read(".agents/skills/spctx-project-context/SKILL.md")
+        example = re.search(r"description: <packaged text, unchanged> (.+)", skill).group(1)
+        self.assertTrue(example.startswith(project.SKILL_TRIGGER_SEPARATOR + ' "'))
+        for path in sorted((TEMPLATE / ".agents/skills").glob("*/SKILL.md")):
+            description = project.parse_agent_skill_content(path.read_bytes()).description
+            with self.subTest(skill=path.parent.name):
+                self.assertIsNone(project.description_yaml_problem(description))
+                self.assertIsNone(project.description_yaml_problem(f"{description} {example}"))
+
+    def test_packaged_text_names_the_version_that_wrote_it(self) -> None:
+        """An older `spctx` read newer packaged text as edited and offered to revert it."""
+
+        version = re.search(r'^version = "([^"]+)"$', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+        self.assertEqual(version.group(1), project.PACKAGED_TEXT_VERSION)
+        expected = {
+            "AGENTS.md": project.CONTEXT_ROUTE_END,
+            ".context/scientific-practice.md": project.SCIENTIFIC_PRACTICE_END,
+        }
+        for path in sorted(TEMPLATE.rglob("*.md")):
+            name = path.relative_to(TEMPLATE).as_posix()
+            lines = self.read(name).splitlines()
+            stamps = [index for index, line in enumerate(lines) if line.startswith("<!-- spctx ")]
+            with self.subTest(file=name):
+                if name.endswith("SKILL.md"):
+                    self.assertEqual([len(lines) - 1], stamps)
+                elif name in expected:
+                    self.assertEqual([lines.index(expected[name]) - 1], stamps)
+                else:
+                    self.assertEqual([], stamps)
+                for index in stamps:
+                    self.assertEqual(project.PACKAGE_STAMP, lines[index])
+        self.assertIn(project.PACKAGE_STAMP, project.CONTEXT_ROUTE_BLOCK)
 
     def test_context_skill_localizes_the_practice_contract_from_real_sources(self) -> None:
         """The extension point existed for months and went unused because nothing named it."""
@@ -430,7 +470,7 @@ class ScientistFacingStarterContractTests(unittest.TestCase):
             self.flat(".agents/skills/spctx-project-context/SKILL.md"), "## 9. Upgrade", "## 10."
         )
         self.assertIn("1. If this skill's own body differs from the packaged one, run `spctx upgrade .` first", upgrade)
-        self.assertIn("Compare the rest of the instruction file with the packaged one", upgrade)
+        self.assertIn("Compare the rest of the instruction file with the packaged one, which `spctx show AGENTS.md` prints", upgrade)
         self.assertIn("A restatement for a different reader or moment is not a duplicate", upgrade)
 
     def test_scientific_change_skill_stops_at_the_exploratory_level(self) -> None:
@@ -568,6 +608,8 @@ class ScientistFacingStarterContractTests(unittest.TestCase):
             "Compare the rest of the practice file with the packaged one",
             "offer to rename it to `What later work depends on`",
             "Keep the lines specific to this project, and delete the restatement",
+            "Keep the opening paragraph of `When Guidance Conflicts`",
+            "Upgrade every environment that runs `spctx` for this project",
             "List what earlier versions of this system left in the project's own text and code",
             "code only on an explicit request",
         ):

@@ -114,6 +114,93 @@ class CLIContractTests(unittest.TestCase):
         self.assertEqual((), retrofit_plan.conflicts)
 
 
+    def test_show_prints_packaged_text_and_lists_what_it_can_show(self) -> None:
+        packaged = FILESYSTEM_CATALOG.get("template/AGENTS.md").content.decode("utf-8")
+        for requested in ("AGENTS.md", "./AGENTS.md"):
+            output = io.StringIO()
+            self.assertEqual(0, spctx_cli.main(["show", requested], catalog=FILESYSTEM_CATALOG, stdout=output))
+            self.assertEqual(packaged, output.getvalue())
+
+        skill = ".agents/skills/spctx-literature/SKILL.md"
+        output = io.StringIO()
+        spctx_cli.main(["show", skill.replace("/", "\\")], catalog=FILESYSTEM_CATALOG, stdout=output)
+        self.assertEqual(FILESYSTEM_CATALOG.get(f"template/{skill}").content.decode("utf-8"), output.getvalue())
+
+        output = io.StringIO()
+        self.assertEqual(0, spctx_cli.main(["show"], catalog=FILESYSTEM_CATALOG, stdout=output))
+        listed = output.getvalue().splitlines()
+        self.assertEqual(8, len(listed))
+        self.assertIn(".context/scientific-practice.md", listed)
+
+        output, errors = io.StringIO(), io.StringIO()
+        code = spctx_cli.main(
+            ["show", "README.md"], catalog=FILESYSTEM_CATALOG, stdout=output, stderr=errors
+        )
+        self.assertEqual(2, code)
+        self.assertEqual("", output.getvalue())
+        self.assertIn("README.md is not a packaged file", errors.getvalue())
+        self.assertIn("  AGENTS.md\n", errors.getvalue())
+
+
+class PackageStampTests(unittest.TestCase):
+    def test_only_a_later_version_counts_as_newer(self) -> None:
+        for stamp, newer in (
+            ("0.1.0.dev30", True),
+            ("0.1.0.dev100", True),
+            ("0.1.0", True),
+            ("0.2.0.dev1", True),
+            ("1.0", True),
+            ("0.1.0.dev29", False),
+            ("0.1.0.dev28", False),
+            ("0.1.0rc1", False),
+            ("garbage", False),
+        ):
+            with self.subTest(stamp=stamp):
+                text = f"Body.\n<!-- spctx {stamp} -->\n"
+                self.assertEqual(stamp if newer else None, project.newer_package_stamp(text))
+        self.assertIsNone(project.newer_package_stamp("Mentions `<!-- spctx 0.9.0 -->` in prose.\n"))
+
+    def test_text_without_its_stamp_matches_the_unstamped_earlier_text(self) -> None:
+        earlier = "Line one.\n\nLine two.\n"
+        self.assertEqual(earlier, project.without_package_stamp(earlier))
+        self.assertEqual(
+            earlier.strip(),
+            project.without_package_stamp(f"Line one.\n\nLine two.\n\n{project.PACKAGE_STAMP}\n"),
+        )
+
+    def test_yaml_problems_are_named_and_quoted_values_pass(self) -> None:
+        for description, problem in (
+            ('Use for X. Also use for requests such as: "a".', "colon followed by a space"),
+            ('Use for X. Also use for requests such as "a: b".', "colon followed by a space"),
+            ("Use for X # not a comment.", "starts a YAML comment"),
+            ("Use for X such as:", "colon at the end"),
+            ("- a list item", 'starts with "-"'),
+            ("[bracketed]", 'starts with "["'),
+        ):
+            with self.subTest(description=description):
+                self.assertIn(problem, project.description_yaml_problem(description))
+        for description in (
+            '"Quoted: anything goes"',
+            'Use for X. Also use for requests such as "a", "b".',
+            "Ratios like 1:2 and URLs like https://example.org pass.",
+        ):
+            with self.subTest(description=description):
+                self.assertIsNone(project.description_yaml_problem(description))
+
+    def test_the_earlier_separator_loses_its_colon_once(self) -> None:
+        expected = f'{SKILL_TRIGGER_SEPARATOR} "refit the decay model".'
+        for phrasings in (
+            'Also use for requests such as: "refit the decay model".',
+            'Also use for requests such as:"refit the decay model".',
+            'Also use for requests such as:\t"refit the decay model".',
+            expected,
+        ):
+            with self.subTest(phrasings=phrasings):
+                once = project.normalize_trigger_phrasings(phrasings)
+                self.assertEqual(expected, once)
+                self.assertEqual(once, project.normalize_trigger_phrasings(once))
+
+
 class LifecycleLayoutTests(unittest.TestCase):
     def create_lifecycle_layout(self, root: Path) -> None:
         write_fixture_file(

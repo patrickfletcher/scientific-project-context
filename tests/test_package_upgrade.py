@@ -20,14 +20,17 @@ from scientific_project_context.project import (  # noqa: E402
     CONTEXT_ROUTE_BLOCK,
     CONTEXT_ROUTE_END,
     OperationError,
+    PACKAGE_STAMP,
     SKILL_TRIGGER_SEPARATOR,
     build_claude_skill_stub,
+    description_yaml_problem,
     parse_agent_skill_content,
 )
 from scientific_project_context.resources import load_filesystem_resources  # noqa: E402
 
 DEV25 = ROOT / "tests" / "fixtures" / "release-0.1.0.dev25"
 DEV27 = ROOT / "tests" / "fixtures" / "release-0.1.0.dev27"
+DEV28 = ROOT / "tests" / "fixtures" / "release-0.1.0.dev28"
 PHRASINGS = f'{SKILL_TRIGGER_SEPARATOR} "refit the decay model".'
 
 
@@ -360,6 +363,138 @@ class Dev27UpgradeTests(unittest.TestCase):
         result = health.check_project(self.catalog, self.project)
         self.assertEqual({"broken": 0, "unfinished": 0, "noted": 0}, result.counts)
         self.assertEqual("no_changes", self.run_cli()["result"])
+
+
+class Dev28UpgradeTests(unittest.TestCase):
+    """Tuned dev28 descriptions copied a separator whose colon YAML reads as a new field."""
+
+    CONTEXT_SKILL = ".agents/skills/spctx-project-context/SKILL.md"
+    CHANGE_SKILL = ".agents/skills/spctx-scientific-change/SKILL.md"
+    CONTEXT_POINTER = ".claude/skills/spctx-project-context/SKILL.md"
+    CHANGE_POINTER = ".claude/skills/spctx-scientific-change/SKILL.md"
+    OLD_PHRASINGS = {
+        CONTEXT_SKILL: 'Also use for requests such as: "set up context for this assay".',
+        CHANGE_SKILL: 'Also use for requests such as:"refit the decay model".',
+    }
+
+    def setUp(self) -> None:
+        self.catalog = load_filesystem_resources(ROOT / "template")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.project = Path(self.tmp.name) / "project"
+        shutil.copytree(DEV28, self.project, ignore=shutil.ignore_patterns("README.md"))
+        for relative, phrasings in self.OLD_PHRASINGS.items():
+            skill = self.project / relative
+            text = skill.read_text(encoding="utf-8")
+            description = parse_agent_skill_content(text.encode("utf-8")).description
+            skill.write_text(text.replace(description, f"{description} {phrasings}", 1), encoding="utf-8")
+        for name in AGENT_SKILLS:
+            description = parse_agent_skill_content(
+                (self.project / f".agents/skills/{name}/SKILL.md").read_bytes()
+            ).description
+            pointer = self.project / f".claude/skills/{name}/SKILL.md"
+            pointer.parent.mkdir(parents=True)
+            pointer.write_bytes(build_claude_skill_stub(name, description))
+
+    def run_cli(self, *args: str) -> tuple[int, dict[str, object]]:
+        output = io.StringIO()
+        code = cli.main(["upgrade", str(self.project), *args, "--json"], catalog=self.catalog, stdout=output)
+        return code, json.loads(output.getvalue())
+
+    def packaged(self, relative: str):
+        return parse_agent_skill_content(self.catalog.get(f"template/{relative}").content)
+
+    def test_dev28_loses_the_colon_keeps_its_phrasings_and_stamps_what_it_rewrites(self) -> None:
+        findings = health.check_project(self.catalog, self.project).findings
+        self.assertEqual(
+            [(self.CONTEXT_SKILL, health.BROKEN)],
+            [(f.path, f.severity) for f in findings if f.check_id == "DH-SKILL-006"],
+        )
+        self.assertIn("colon followed by a space", next(f for f in findings if f.check_id == "DH-SKILL-006").evidence)
+        self.assertEqual(
+            [self.CONTEXT_POINTER],
+            [f.path for f in findings if f.check_id == "DH-SKILL-004"],
+        )
+        before = snapshot(self.project)
+
+        _, planned = self.run_cli("--dry-run")
+        self.assertEqual(before, snapshot(self.project))
+        code, payload = self.run_cli()
+
+        self.assertEqual(0, code)
+        regions = {(item["path"], item["region"]): item for item in payload["regions"]}
+        actions = {key: item["action"] for key, item in regions.items()}
+        self.assertEqual(actions, {(i["path"], i["region"]): i["action"] for i in planned["regions"]})
+        self.assertEqual("current", actions[("AGENTS.md", "routing block")])
+        self.assertEqual("current", actions[(".context/scientific-practice.md", "scientific-practice core")])
+        self.assertEqual("replaced", actions[(self.CONTEXT_SKILL, "skill body")])
+        self.assertEqual("0.1.0.dev28", regions[(self.CONTEXT_SKILL, "skill body")]["from_version"])
+        self.assertEqual("current", actions[(self.CHANGE_SKILL, "skill body")])
+        for relative in self.OLD_PHRASINGS:
+            description = regions[(relative, "skill description")]
+            self.assertEqual("replaced", description["action"])
+            self.assertIsNone(description["from_version"])
+            self.assertIn("Removed the colon after the trigger separator", description["note"])
+            self.assertIn("phrasings were kept", description["note"])
+        self.assertEqual("regenerated", actions[(self.CONTEXT_POINTER, "Claude pointer")])
+        self.assertEqual("regenerated", actions[(self.CHANGE_POINTER, "Claude pointer")])
+        after = snapshot(self.project)
+        changed = sorted(path for path in after if after[path] != before.get(path))
+        self.assertEqual(
+            sorted([self.CONTEXT_SKILL, self.CHANGE_SKILL, self.CONTEXT_POINTER, self.CHANGE_POINTER]),
+            changed,
+        )
+        # A region whose content did not change keeps its older form, with no version line.
+        self.assertNotIn(b"<!-- spctx ", after["AGENTS.md"])
+        self.assertNotIn(b"<!-- spctx ", after[".context/scientific-practice.md"])
+        for relative, phrasing in (
+            (self.CONTEXT_SKILL, '"set up context for this assay".'),
+            (self.CHANGE_SKILL, '"refit the decay model".'),
+        ):
+            skill = parse_agent_skill_content(after[relative])
+            packaged = self.packaged(relative)
+            self.assertEqual(f"{packaged.description} {SKILL_TRIGGER_SEPARATOR} {phrasing}", skill.description)
+            self.assertEqual(packaged.body, skill.body)
+            self.assertTrue(after[relative].endswith(f"{PACKAGE_STAMP}\n".encode()))
+        for path in after:
+            if path.endswith("SKILL.md"):
+                self.assertIsNone(description_yaml_problem(parse_agent_skill_content(after[path]).description), path)
+        result = health.check_project(self.catalog, self.project)
+        self.assertEqual({"broken": 0, "unfinished": 0, "noted": 0}, result.counts)
+        self.assertEqual("no_changes", self.run_cli()[1]["result"])
+
+    def test_text_a_newer_version_wrote_stops_the_upgrade_and_the_check_defers(self) -> None:
+        newer = "<!-- spctx 0.1.0.dev99 -->"
+        agents = self.project / "AGENTS.md"
+        agents.write_text(
+            agents.read_text(encoding="utf-8").replace(CONTEXT_ROUTE_END, f"{newer}\n{CONTEXT_ROUTE_END}"),
+            encoding="utf-8",
+        )
+        literature = self.project / ".agents/skills/spctx-literature/SKILL.md"
+        literature.write_text(
+            literature.read_text(encoding="utf-8") + f"\nA step a later version added.\n\n{newer}\n",
+            encoding="utf-8",
+        )
+        before = snapshot(self.project)
+
+        for args in ((), ("--dry-run",), ("--replace-edited",)):
+            with self.subTest(args=args):
+                code, payload = self.run_cli(*args)
+                self.assertEqual(2, code)
+                self.assertEqual("blocked", payload["result"])
+                self.assertEqual(2, sum("written by spctx 0.1.0.dev99" in m for m in payload["blocked"]))
+                self.assertEqual(before, snapshot(self.project))
+
+        result = health.check_project(self.catalog, self.project)
+        deferred = sorted((f.path, f.category) for f in result.findings if f.check_id == "DH-VERSION-001")
+        self.assertEqual(
+            [(".agents/skills/spctx-literature/SKILL.md", "agent-skill"), ("AGENTS.md", "routing")],
+            deferred,
+        )
+        judged = {(f.check_id, f.path) for f in result.findings}
+        self.assertNotIn(("DH-ROUTE-004", "AGENTS.md"), judged)
+        self.assertNotIn(("DH-SKILL-003", ".agents/skills/spctx-literature/SKILL.md"), judged)
+        self.assertIn(("DH-SKILL-006", self.CONTEXT_SKILL), judged)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import io
 import json
 import sys
@@ -23,6 +22,7 @@ from scientific_project_context.project import (  # noqa: E402
     apply_index_sync,
     build_claude_skill_stub,
     plan_index_sync,
+    without_package_stamp,
 )
 from scientific_project_context.resources import (  # noqa: E402
     ResourceCatalog,
@@ -388,12 +388,12 @@ class PackageHealthCliTests(unittest.TestCase):
             ("routing", "AGENTS.md", health.CONTEXT_ROUTE_BEGIN, health.CONTEXT_ROUTE_END),
         ):
             _, block = health.extract_managed_block((self.project / path).read_text(encoding="utf-8"), begin, end)
-            current[key] = {hashlib.sha256(block.encode("utf-8")).hexdigest(): ("0.1.0.dev20",)}
+            current[key] = {history.region_digest(without_package_stamp(block)): ("0.1.0.dev20",)}
         for name in health.AGENT_SKILLS:
             body = health.parse_agent_skill_content(
                 (self.project / ".agents/skills" / name / "SKILL.md").read_bytes()
             ).body
-            current[f"skill:{name}"] = {hashlib.sha256(body.encode("utf-8")).hexdigest(): ("0.1.0.dev20",)}
+            current[f"skill:{name}"] = {history.region_digest(without_package_stamp(body)): ("0.1.0.dev20",)}
 
         with mock.patch.dict(history.EARLIER_PACKAGED_REGIONS, current):
             _, payload = self.run_json()
@@ -751,7 +751,9 @@ class PackageHealthCliTests(unittest.TestCase):
             ("routing", agents, health.CONTEXT_ROUTE_BEGIN, health.CONTEXT_ROUTE_END),
         ):
             _, block = health.extract_managed_block(path.read_text(encoding="utf-8"), begin, end)
-            regions[key] = {hashlib.sha256(block.encode("utf-8")).hexdigest(): ("0.1.0.dev20", "0.1.0.dev21")}
+            regions[key] = {
+                history.region_digest(without_package_stamp(block)): ("0.1.0.dev20", "0.1.0.dev21")
+            }
 
         with mock.patch.dict(history.EARLIER_PACKAGED_REGIONS, regions):
             _, payload = self.run_json()
@@ -804,9 +806,11 @@ class PackageHealthCliTests(unittest.TestCase):
             "Every excluded recording needs a specific recorded reason that a reviewer "
             "can check against the acquisition notes later."
         )
+        second = "Calibration files stay beside the raw traces so each fitted gain stays traceable."
         for name in ("curation", "tasks"):
             (self.project / ".context" / f"{name}.md").write_text(
-                f"# {name}\n\nPurpose: {name}.\nRead when: {name}.\nUpdate when: {name}.\n\n{passage}\n",
+                f"# {name}\n\nPurpose: {name}.\nRead when: {name}.\nUpdate when: {name}.\n\n"
+                f"{passage}\n\n{name}\n\n{second}\n",
                 encoding="utf-8",
             )
 
@@ -816,6 +820,7 @@ class PackageHealthCliTests(unittest.TestCase):
         human = output.getvalue()
         self.assertIn("Passages repeated among your own documents: 1", human)
         self.assertIn(".context/curation.md repeats .context/tasks.md", human)
+        self.assertIn("; 1 further shared passages", human)
         self.assertIn("specific recorded reason", human)
 
     def test_modified_scientific_core_is_reported_as_broken_without_failing_the_run(self) -> None:
@@ -836,7 +841,7 @@ class PackageHealthCliTests(unittest.TestCase):
         core = next(i for i in payload["findings"] if i["check_id"] == "DH-PRACTICE-001")
         # After an upgrade the old core is the package's text, so blaming the project misleads.
         self.assertIn("the package was updated", core["message"])
-        self.assertIn("spctx init . --dry-run", core["next_action"])
+        self.assertIn("spctx show .context/scientific-practice.md", core["next_action"])
 
     def test_missing_project_route_is_left_to_init_not_reported_every_run(self) -> None:
         project_context = self.project / ".context/project.md"

@@ -211,7 +211,7 @@ class InitializationTests(unittest.TestCase):
         tuned = packaged.replace(
             b"Do not use for ordinary implementation, analysis changes, or writing public documentation.",
             b"Do not use for ordinary implementation, analysis changes, or writing public documentation. "
-            b'Also use for requests such as: "set up context for this assay".',
+            b'Also use for requests such as "set up context for this assay".',
             1,
         )
         self.assertNotEqual(packaged, tuned)

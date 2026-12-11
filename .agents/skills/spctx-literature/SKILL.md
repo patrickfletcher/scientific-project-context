@@ -76,3 +76,5 @@ Lead with what the sources show for the question. Then report:
 - what remains unchecked;
 - the scope of any search;
 - anything that would change a value later work depends on.
+
+<!-- spctx 0.1.0.dev29 -->
