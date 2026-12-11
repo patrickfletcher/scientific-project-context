@@ -158,6 +158,23 @@ T3; there are no transcripts.
 | T1, T3 | Both projects adopted writing rules inspired by ASD-STE100; one project's review found short sentences alone did not stop stacked qualifiers. | dev27: shipped procedural text follows such rules, with lists and one instruction per sentence, enforced at 25 words. |
 | All | One concept carried several names in shipped text (relied on, depends on, load-bearing; focused source, context source). The author reported the relied-on wording as awkward. | dev27: `.context/glossary.md` drives the vocabulary test; the field is titled "What later work depends on", and `check` reads both titles. |
 
+From 2026-11-17, several of the author's projects ran the dev27 context skill
+for several weeks, and a collaborative project that had stayed on dev25 moved to
+dev27 during a larger overhaul. The evidence is Git history, current files, and
+the author's account. These rows carry no trial ID, because which earlier trial
+each project is has not been confirmed. A report from the repository of the
+system this product grew out of, written before that repository adopted it, is
+recorded separately from use; synthetic fixtures reproduced its CLI findings.
+
+| Source | Observation | What changed |
+| --- | --- | --- |
+| Several | Projects grew during exploration and then asked for consolidation: current conclusions, methods, study records, terminology, and finite plans were separated, and completed plans were retired after their lasting content was placed. The author reports this cycle in nearly every project; the histories corroborate examples, not a frequency or a product effect. | dev28: requested consolidation in the refresh and review modes of `spctx-project-context`, with no new mode. |
+| One | A consolidation replaced wholesale replacement of outputs with keeping selected evidence, and separated what later work depends on from keeping an exact artifact. | dev28: consolidation keeps current answers, their limits and reasons, useful negative evidence, and a route to the support. |
+| One | The collaborative project's dev25 period grew versioned handoffs and schemas; its overhaul removed a versioned handoff and kept its scientific validation. dev27's effect there is not yet observable. | dev28: simplifying machinery keeps the constraint or check it served. |
+| One | The collaborative group asked for a research notebook that keeps what was tried and learned. The routing block said to write no evidence record during exploration, stricter than the practice core's "not owed". | dev28: the routing block says such records are not required and not added by default, and keeps useful observations and requested notes. A notebook is a project-local experiment, not a packaged document. |
+| Predecessor | `check` stopped at eight missing-path and eight broken-link findings without saying so, read a `./` path from the root instead of the document's folder, skipped `../` paths and paths under the earlier `.design/` folder, checked no instruction file for missing paths, and checked links only in `AGENTS.md`. | dev28: complete findings in `--json` with a count of those hidden from human output, document-relative paths, an earlier-folder finding, and known instruction files. |
+| Predecessor | Its guidance routed by path to constraints and treated saved memories as claims to check. Some of its document openings grew into navigation and status lists. | dev28: routes may name paths; the packaged conflict order treats memories as shortcuts to check; long documents may open with a short answer that is rewritten, not appended. |
+
 ## Agent Skill Behavior Scenarios
 
 Use these scenarios for focused comparisons on Codex and Copilot Chat when a
@@ -219,26 +236,32 @@ the structural-only boundary intact.
 
 ## Next Useful Evidence
 
-### dev27 in Ordinary Work
+### dev28 in Ordinary Work
 
-Upgrade the author's trial repositories directly to dev27; include T2 only
-with the colleague's agreement. Fixed evaluation prompts are not a prerequisite.
+Move the author's projects to dev28 as their work allows; include a
+colleague's project only with their agreement. Fixed evaluation prompts are not
+a prerequisite. Watch three distinctions the dev28 guidance draws:
 
-1. Before upgrading, name one recurring problem the project hopes to reduce, or say that none is known. Record the starting version and agent host.
-2. Upgrade to dev27 and continue real tasks. Name a skill only if needed; automatic selection is one of the things being observed.
-3. When something revealing happens, keep a brief private note of the task, the agent's behavior, any user intervention, and the useful outcome or failure. Compare with an earlier example when one is available. Note changes in package version or agent host.
-4. After a week or two, assess the need for process correction, retention of scientific constraints and project knowledge, and new failures.
+1. Routine exploration adds no review marker, review document, or evidence record.
+2. A requested consolidation keeps the support behind current answers, with a route to it, and needs no second blanket approval.
+3. Requested research notes stay notes; they do not become review markers or approval of a claim.
 
-Keep notes outside this product repository. Bring findings here using the
+Also watch whether the complete path findings help or add noise, especially
+those from instruction files and the earlier `.design/` folder.
+
+When something revealing happens, keep a brief private note of the task, the
+agent's behavior, any user intervention, and the useful outcome or failure.
+Note changes in package version or agent host. Keep notes outside this product
+repository, and bring findings here using the
 [anonymity rules](#recording-observations-from-use). Retain concrete examples
 of improvement, persistence, or regression; announcement counts and smaller
 context alone do not establish usefulness.
 
 These are uncontrolled observations. Tasks, project state, and agent versions
-can change, so differences cannot establish that dev27 caused an improvement.
-For a costly recurring failure, use a focused comparison only when it could
-resolve a specific product decision. Repeated prompts need comparable starting
-states to be informative.
+can change, so differences cannot establish that a version caused an
+improvement. For a costly recurring failure, use a focused comparison only when
+it could resolve a specific product decision. Repeated prompts need comparable
+starting states to be informative.
 
 ### Other Evidence When Needed
 
@@ -252,3 +275,7 @@ states to be informative.
 - Whether the summary line for untuned skill descriptions prompts tuning without a request,
   and whether tuned descriptions improve automatic selection.
 - A CI workflow across the declared Python range and operating systems, including macOS, when the repository is prepared for sharing.
+- A project-local research notebook beside one investigation, tried outside
+  the product: after a consolidation, whether another participant can recover
+  the reasoning and its support without reconstructing a chat or rerunning
+  discarded work, and whether it stays one account rather than a competing one.

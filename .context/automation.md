@@ -24,7 +24,7 @@ publication readiness.
 | Command | Role | Boundary |
 | --- | --- | --- |
 | `spctx init` | Infer new/retrofit mode, install the exact eight-file starter including four canonical Agent Skills and an index listing any context documents already present, optionally add `.claude/skills/` pointer skills with `--claude`, retain occupied regular files, and report the activation and semantic handoff. | Never overwrites or merges project instructions or occupied skills and never initializes scientific meaning; unsafe structure blocks. |
-| `spctx check` | Report starter integrity, scientific-practice core integrity, Agent Skill structure, pointer-skill agreement, context-index integrity, review markers, compact routing guidance, and missing paths and link targets in context and public docs. `--diff` shows how packaged regions differ; `--inventory` measures each context document and lists every file that names one. | Read-only; does not judge project meaning, prose adequacy, or repository organization. |
+| `spctx check` | Report starter integrity, scientific-practice core integrity, Agent Skill structure, pointer-skill agreement, context-index integrity, review markers, compact routing guidance, and missing paths and link targets in instruction files, context, and public docs. `--diff` shows how packaged regions differ; `--inventory` measures each context document and lists every file that names one. | Read-only; does not judge project meaning, prose adequacy, or repository organization. |
 | `spctx sync-index` | Regenerate `.context/index.md`: the packaged heading, then a link to every Markdown file under `.context/` with the `Purpose` and `Read when` lines from its top. | Derives entries only from current regular UTF-8 files; never discards text a project added to the index, and stops with instructions instead. |
 | `spctx upgrade` | Replace packaged text that matches a recorded earlier version: the routing block and practice core between their markers, skill bodies, and the packaged part of each description, keeping the project's phrasings. Regenerate Claude pointers that are still the generated stub, and add missing starter files. `--dry-run` shows each diff; `--replace-edited` also replaces regions the project edited. | Never inserts a routing block, edits outside these regions, follows a link, or installs `spctx`. Duplicated or unbalanced markers block the whole run. |
 
@@ -129,7 +129,7 @@ flagged as specific to one machine. An install with no recorded source gets a
 line that says so and repeats the rule never to install by name.
 
 `spctx check --inventory` measures each context document (words, sections,
-`Update when` line, dated lines, links out) and lists every file in the
+`Update when` line, dated lines, Markdown links) and lists every file in the
 repository that names it, by `.context/` path or Markdown link, plus names of
 context documents that are not there. It reads regular, non-ignored files up to
 1 MB, skips tool and cache directories, never follows links, and stops at
@@ -173,7 +173,7 @@ message instead of `broken`, `DH-ROUTE-004` and `DH-SKILL-003` name the version,
 and the state carries `earlier_package_text`, rendered as one summary line. This
 separates a project that has not upgraded, or a branch that merged an older
 copy, from a project that edited a tracked region. Record each release after
-tagging it; versions before dev22 are not recorded, so their text reads as
+its release commit; versions before dev22 are not recorded, so their text reads as
 edited and needs `--replace-edited` after review. `spctx upgrade` uses the same
 table.
 
@@ -208,7 +208,7 @@ compare-and-swap boundary across the final filesystem call.
 
 Health checks do not follow links or treat prose heuristics as proof of
 semantic adequacy. `DH-LINK-001` tests only whether the file a Markdown link in
-`.context/`, `AGENTS.md`, `README.md`, or `docs/` names exists, by lexical path, skipping URLs,
+`.context/`, an instruction file, `README.md`, or `docs/` names exists, by lexical path, skipping URLs,
 anchors, paths outside the project, ignored paths, and lines that point into Git
 history; it never opens the target or checks anchors. They verify only the required starter structure, exact
 scientific-core and project-context routing blocks, Agent Skill structure,
@@ -221,9 +221,16 @@ agent routing, and natural-language compatibility remain distinct report states.
 
 ## Drift and State Signals
 
-`DH-STALE-001` warns when a `.context/` document, `README.md`, or Markdown under
-`docs/` backticks a repository-relative path that is not present; public-doc
-findings carry the `public-docs` category. `README.md` also joins the
+`DH-STALE-001` warns when a `.context/` document, an instruction file,
+`README.md`, or Markdown under `docs/` backticks a repository path that is not
+present; public-doc findings carry the `public-docs` category. The instruction
+files are `AGENTS.md` and the Markdown files among `.github/copilot-instructions.md`,
+`.github/instructions/`, `.cursor/rules/`, `CLAUDE.md`, `GEMINI.md`, and
+`CONTRIBUTING.md`, the same list `init` already names. Ignored files, other
+formats such as `.mdc` and `.cursorrules`, and any path reached through a link
+are not read. A path written with `./` or `../` is read from the document's own
+folder, and one that leaves the project is skipped; every other path is read
+from the project root, as before. `README.md` also joins the
 repeated-passage comparison, but only passages of 20 or more words count there,
 because public text and context may restate a fact for different readers. A line that points into Git history, such as "at commit
 `a882412`" or a `git show` command, is skipped: T2 used exactly that form for
@@ -231,7 +238,11 @@ retired files, which the retire procedure recommends. It is the only drift signa
 structural tool, so it is deliberately narrow: the string must look like a path
 with a directory and a file extension, and its top-level directory must exist,
 because a reference into a tree the project does not have is describing a
-possibility rather than pointing at something. The generated index is exempt;
+possibility rather than pointing at something. The one exception is `.design/`,
+the folder earlier versions used for context: once `.context/` exists and
+`.design/` does not, a path under it is reported with its own message, so a
+route a hand migration missed surfaces. That is a finding, not a migration;
+nothing is rewritten. The generated index is exempt;
 its routes are conditional by design and its inventory is already checked. A
 first pass without those two rules produced three findings on this repository
 and its fixtures, all false, which is why both exist. A path the project's
@@ -239,6 +250,11 @@ and its fixtures, all false, which is why both exist. A path the project's
 the analysis runs; T2 bent prose to clear exactly that false finding. The rules
 are read without running Git, from `.gitignore` files inside the project only,
 without following links; per-clone and global excludes are not read.
+
+`--json` keeps every `DH-STALE-001` and `DH-LINK-001` finding, one per document
+and target. Earlier versions stopped at eight of each in both outputs, so a
+later document's findings vanished without notice. Human output still shows the
+first eight of each, then one line with the exact count left in `--json`.
 
 The report gained `practice_localization`, observing whether the project wrote
 its own practice notes outside the managed core. Diffing the file against the

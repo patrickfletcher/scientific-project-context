@@ -38,7 +38,7 @@ CONTEXT_ROUTE_BLOCK = "\n".join(
         "",
         "- Move quickly, and keep negative and odd results.",
         "- Give each consequential choice a one-line reason where you make it.",
-        "- Write no review marker, review document, or evidence record. Say in your reply what the work showed and that it is provisional.",
+        "- No review marker, review document, or formal evidence record is required; do not add them by default. Keep useful observations and requested research notes. Say in your reply what the work showed and that it is provisional.",
         "- Before a side investigation, name the decision it could change. If it could change none, list it as a lead.",
         "",
         "Update context only when work changes an answer, the current focus, a protected input, or what later work depends on. Rewrite that part in place. Keep run history, unchanged items, and approvals in Git and the conversation. After you add, rename, or remove a document under `.context/`, run `spctx sync-index .`. The index is generated; never edit it by hand.",

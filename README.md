@@ -84,13 +84,14 @@ protected input, a changed answer, or a result that something now depends on.
 
 The context describes the project as it is now and relies on Git for its
 history. Keep logs of runs, changes, and approvals out of it: they bury the
-current answer, and Git already records what changed and when.
+current answer, and Git already records what changed and when. Notes worth
+keeping from an investigation can sit beside that work instead.
 
 Four skills cover the moments that need more care:
 
 - **`spctx-project-context`**: setting up the context, refreshing it when it
-  falls behind, giving a growing topic its own document, or retiring one that's
-  no longer useful.
+  falls behind, consolidating it after a stretch of exploration, giving a
+  growing topic its own document, or retiring one that's no longer useful.
 - **`spctx-scientific-change`**: changes to a result something already depends
   on, or a result about to be published, such as an exclusion rule in the main
   analysis or a model refit for the paper. It asks the agent to name the main
@@ -115,6 +116,8 @@ you want:
   context."
 - "The calibration notes have outgrown the summary. Give them their own
   document."
+- "We've tried a lot this month. Consolidate the context: keep what we learned
+  and where its evidence is, and retire the finished plans."
 
 Exploratory work stays light: the agent tells you in its reply what it did and
 that the result is provisional, and the context changes only when an answer
@@ -173,7 +176,7 @@ you can run them yourself too.
 | Command | What it does |
 | --- | --- |
 | `spctx init <project>` | Adds any missing starter files and never overwrites existing ones. `--dry-run` previews; `--claude` adds the Claude Code pointers. |
-| `spctx check <project>` | Reports what's set up and what isn't yet, without changing anything. It describes the project rather than grading it. `--inventory` measures each context document and lists the files that name it. `--json` gives the same report in machine-readable form. |
+| `spctx check <project>` | Reports what's set up and what isn't yet, without changing anything. It describes the project rather than grading it, and lists file paths and links in your instructions, context, and docs that point at nothing. `--inventory` measures each context document and lists the files that name it. `--json` gives the same report in machine-readable form. |
 | `spctx upgrade <project>` | Brings the project's packaged text up to the installed version, keeping your own wording and trigger phrasings. `--dry-run` shows each change first. It does not install `spctx` itself. |
 | `spctx sync-index <project>` | Regenerates `.context/index.md`, the list of context documents. `--dry-run` previews. |
 

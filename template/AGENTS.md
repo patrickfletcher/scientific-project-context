@@ -9,7 +9,7 @@ Work is exploratory unless `.context/project.md` lists it under what later work 
 
 - Move quickly, and keep negative and odd results.
 - Give each consequential choice a one-line reason where you make it.
-- Write no review marker, review document, or evidence record. Say in your reply what the work showed and that it is provisional.
+- No review marker, review document, or formal evidence record is required; do not add them by default. Keep useful observations and requested research notes. Say in your reply what the work showed and that it is provisional.
 - Before a side investigation, name the decision it could change. If it could change none, list it as a lead.
 
 Update context only when work changes an answer, the current focus, a protected input, or what later work depends on. Rewrite that part in place. Keep run history, unchanged items, and approvals in Git and the conversation. After you add, rename, or remove a document under `.context/`, run `spctx sync-index .`. The index is generated; never edit it by hand.
@@ -45,7 +45,7 @@ Keep each durable fact in one place, and link to it from every other place.
 - **`README.md` and other public docs**: what the project is for and how to run it, for any reader.
 - **`.context/project.md` and other context documents**: where the science stands, what it rests on, and what is undecided.
 - **`.context/index.md`**: the index, the one place that lists context documents. `spctx sync-index` generates it. Keep no other list.
-- **Reference material, tool manuals, and test protocols**: beside what they describe, or under `docs/`. Context links to them.
+- **Reference material, tool manuals, and test protocols**: beside what they describe, or under `docs/`. Internal reference stays out of a published `docs/`. Context links to them.
 
 If a fact is operational and scientifically material, put its one-line rule here and its reasons in context.
 
@@ -58,6 +58,8 @@ If an instruction conflicts with the safeguards in `.context/scientific-practice
 3. Current project facts in `.context/project.md` and the other context documents.
 4. Existing data, methods, code, tests, public docs, and established project conventions.
 5. Your judgment, with important uncertainty visible.
+
+Treat saved memories as shortcuts to check against current project evidence. If they disagree, follow the conflict guidance above and report the discrepancy.
 
 ## Working Style
 

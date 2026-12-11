@@ -20,6 +20,7 @@ from .project import (
     CONTEXT_INVENTORY_END,
     CONTEXT_README_PATH,
     DRAFT_CONTEXT_MARKER,
+    KNOWN_INSTRUCTION_PATHS,
     PROJECT_CONTEXT_PATH,
     SCIENTIFIC_PRACTICE_BEGIN,
     SCIENTIFIC_PRACTICE_END,
@@ -72,15 +73,16 @@ FENCED_CODE_RE = re.compile(r"^```.*?^```", re.DOTALL | re.MULTILINE)
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 MARKDOWN_LINK_RE = re.compile(r"\[([^\]\n]*)\]\([^)\n]*\)")
 
-STALE_REFERENCE_MAX_FINDINGS = 8
 # A repository-relative path with a directory and a file extension, and nothing else.
 STALE_REFERENCE_RE = re.compile(r"[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+\.[A-Za-z0-9]{1,6}")
+# Where versions before dev13 kept project context. A project that has moved to
+# `.context/` may still route through it, so its absence does not hide those paths.
+LEGACY_CONTEXT_ROOT = ".design"
 # A line that points into Git history, such as "at commit `a882412`" or a
 # `git show` command, names paths as they were then, not as they are now.
 HISTORY_POINTER_RE = re.compile(r"\b(?:commit|tag)\s+`[^`\n]+`|`git\s+(?:show|checkout|worktree)\b")
 # A Markdown link whose target is a repository path rather than a URL or anchor.
 LINK_TARGET_RE = re.compile(r"(?<!!)\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"\n]*\")?\s*\)")
-LINK_MAX_FINDINGS = 8
 
 PRACTICE_PROJECT_SECTION = "This Project's Practice"
 # A bracketed prompt the starter ships, excluding Markdown links.
@@ -1453,22 +1455,106 @@ def _context_doc_paths(root: Path) -> list[Path]:
     ]
 
 
+def _instruction_doc_paths(root: Path) -> list[Path]:
+    """Markdown files at the instruction paths agents are known to read, besides `AGENTS.md`.
+
+    Only those paths are read, Markdown only, and no link is followed at any level,
+    so a linked `.github/` cannot bring in files from outside the project. A file
+    being there says nothing about whether an agent reads it.
+    """
+
+    paths: list[Path] = []
+    for relative in KNOWN_INSTRUCTION_PATHS:
+        location = root
+        linked = False
+        try:
+            for part in PurePosixPath(relative).parts:
+                location = location / part
+                if _link_kind(location) is not None:
+                    linked = True
+                    break
+            if linked:
+                continue
+            if location.is_file():
+                candidates = [location]
+            elif location.is_dir():
+                candidates = list(_walk_plain_files(location))
+            else:
+                continue
+        except OSError:
+            continue
+        for path in candidates:
+            if path.suffix.casefold() == ".md" and not _is_gitignored(root, rel(path, root)):
+                paths.append(path)
+    return paths
+
+
+def _path_check_sources(root: Path) -> list[tuple[Path, str]]:
+    """The documents the missing-path and link checks read, each with its kind.
+
+    Kinds are `instructions`, `context`, and `public`, in that reading order.
+    """
+
+    sources: list[tuple[Path, str]] = []
+    agents = root / "AGENTS.md"
+    if agents.is_file() and _link_kind(agents) is None:
+        sources.append((agents, "instructions"))
+    sources.extend((path, "context") for path in _context_doc_paths(root))
+    sources.extend((path, "instructions") for path in _instruction_doc_paths(root))
+    sources.extend((path, "public") for path in sorted(_public_doc_paths(root)))
+    unique: list[tuple[Path, str]] = []
+    seen: set[Path] = set()
+    for path, kind in sources:
+        if path not in seen:
+            seen.add(path)
+            unique.append((path, kind))
+    return unique
+
+
+SOURCE_CATEGORY = {"instructions": "routing", "context": "routing", "public": "public-docs"}
+SOURCE_SUBJECT = {
+    "instructions": "An instruction file",
+    "context": "Context",
+    "public": "Public documentation",
+}
+
+
+def _stale_reference_target(root: Path, source: Path, candidate: str) -> str | None:
+    """The repository-relative path a backticked reference names, or None to skip it.
+
+    A reference that starts with `./` or `../` is read from the document's own
+    folder; every other one from the repository root. Both are resolved without
+    touching the file system, and a path that leaves the project is skipped.
+    """
+
+    if candidate.startswith(("./", "../")):
+        normalized = Path(os.path.normpath(source.parent / candidate))
+        try:
+            relative = normalized.relative_to(root).as_posix()
+        except ValueError:
+            return None
+        return None if relative == "." else relative
+    if ".." in candidate:
+        return None
+    return candidate
+
+
 def check_stale_references(root: Path, findings: list[Finding]) -> None:
-    """Report context that points at a repository path which is no longer there.
+    """Report context, instructions, or public docs naming a repository path that is not there.
 
     This is the one drift signal a read-only structural tool can see. It is
     deliberately narrow: only backticked strings shaped like a repository-relative
     file path are considered, so ratios, globs, URLs, and prose survive untouched.
     A path is only missing if the directory it sits under exists, because a
     reference into a tree the project does not have is describing a possibility
-    rather than pointing at something. A path the repository ignores is skipped
-    too: it may exist only on the machine where the analysis runs.
+    rather than pointing at something. The one exception is `.design/`, the
+    folder earlier versions used for context, when `.context/` has replaced it.
+    A path the repository ignores is skipped too: it may exist only on the
+    machine where the analysis runs.
     """
 
-    reported = 0
-    public = set(_public_doc_paths(root))
-    for path in _context_doc_paths(root) + sorted(public):
-        category = "public-docs" if path in public else "routing"
+    legacy_gone = (root / ".context").is_dir() and not os.path.lexists(root / LEGACY_CONTEXT_ROOT)
+    for path, kind in _path_check_sources(root):
         try:
             text = FENCED_CODE_RE.sub("", read_text(path))
         except OSError:
@@ -1479,38 +1565,51 @@ def check_stale_references(root: Path, findings: list[Finding]) -> None:
                 continue
             for span in INLINE_CODE_RE.findall(line):
                 candidate = span.strip("`")
-                if candidate in seen or not STALE_REFERENCE_RE.fullmatch(candidate):
+                if not STALE_REFERENCE_RE.fullmatch(candidate):
                     continue
-                if ".." in candidate or (root / candidate).exists():
+                target = _stale_reference_target(root, path, candidate)
+                if target is None or target in seen or (root / target).exists():
                     continue
-                if not (root / PurePosixPath(candidate).parts[0]).is_dir():
+                parts = PurePosixPath(target).parts
+                legacy = legacy_gone and parts[0] == LEGACY_CONTEXT_ROOT
+                if len(parts) > 1 and not legacy and not (root / parts[0]).is_dir():
                     continue
-                if _is_gitignored(root, candidate):
+                if _is_gitignored(root, target):
                     continue
-                seen.add(candidate)
-                if reported >= STALE_REFERENCE_MAX_FINDINGS:
-                    return
-                reported += 1
+                seen.add(target)
+                subject = SOURCE_SUBJECT[kind]
+                if legacy:
+                    message = (
+                        f"{subject} names a path under `{LEGACY_CONTEXT_ROOT}/`, the folder earlier "
+                        "versions used for context, and that folder is not here."
+                    )
+                    next_action = (
+                        "If this is a route someone still follows, point it at the file's current "
+                        "location. If it deliberately describes the earlier layout, it can stay."
+                    )
+                else:
+                    message = f"{subject} names a repository path that is not there."
+                    next_action = (
+                        "Correct the path, drop the reference, or describe the file as one "
+                        "the work produces rather than one the repository holds."
+                    )
                 findings.append(
                     Finding(
                         "DH-STALE-001",
                         UNFINISHED,
-                        category,
+                        SOURCE_CATEGORY[kind],
                         rel(path, root),
                         number,
-                        ("Public documentation" if category == "public-docs" else "Context") + " names a repository path that is not there.",
+                        message,
                         candidate,
                         rel(path, root),
-                        (
-                            "Correct the path, drop the reference, or describe the file as one "
-                            "the work produces rather than one the repository holds."
-                        ),
+                        next_action,
                     )
                 )
 
 
 def check_link_targets(root: Path, findings: list[Finding]) -> None:
-    """Report Markdown links in context, the instruction file, and public docs whose target is missing.
+    """Report Markdown links in context, instruction files, and public docs whose target is missing.
 
     Only whether the target exists is checked; nothing is opened or followed, and
     anchors are not checked. URLs, in-page anchors, paths outside the project, and
@@ -1518,15 +1617,7 @@ def check_link_targets(root: Path, findings: list[Finding]) -> None:
     point into Git history. Moving or retiring a document is when links break.
     """
 
-    sources: list[Path] = []
-    agents = root / "AGENTS.md"
-    if agents.is_file() and _link_kind(agents) is None:
-        sources.append(agents)
-    sources.extend(_context_doc_paths(root))
-    public = set(_public_doc_paths(root))
-    sources.extend(sorted(public))
-    reported = 0
-    for path in sources:
+    for path, kind in _path_check_sources(root):
         try:
             text = FENCED_CODE_RE.sub("", read_text(path))
         except OSError:
@@ -1553,14 +1644,11 @@ def check_link_targets(root: Path, findings: list[Finding]) -> None:
                 if os.path.lexists(candidate) or _is_gitignored(root, relative):
                     continue
                 seen.add(target_path)
-                if reported >= LINK_MAX_FINDINGS:
-                    return
-                reported += 1
                 findings.append(
                     Finding(
                         "DH-LINK-001",
                         UNFINISHED,
-                        "public-docs" if path in public else "routing",
+                        SOURCE_CATEGORY[kind],
                         rel(path, root),
                         number,
                         "A link points at a file that is not there.",

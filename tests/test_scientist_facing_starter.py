@@ -479,7 +479,9 @@ class ScientistFacingStarterContractTests(unittest.TestCase):
             "Keep run history, unchanged items, and approvals in Git and the conversation",
             # Every trial project wrote this default by hand before the route carried it.
             "Work is exploratory unless",
-            "Write no review marker, review document, or evidence record",
+            "No review marker, review document, or formal evidence record is required; do not add them by default",
+            # The practice core says such records are not owed; useful notes are still kept.
+            "Keep useful observations and requested research notes",
             "Before a side investigation, name the decision it could change",
             "Change a protected input only when the request clearly means to",
             "spctx-project-context/SKILL.md",
@@ -533,6 +535,27 @@ class ScientistFacingStarterContractTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, skill)
+
+    def test_requested_consolidation_keeps_support_and_review_stays_a_report(self) -> None:
+        """Projects grew during exploration, then asked agents to consolidate what they had learned."""
+
+        skill = self.flat(".agents/skills/spctx-project-context/SKILL.md")
+        self.assertIn("consolidate context that grew during exploration", skill.split("---")[1])
+        maintain = self.section(skill, "## 8. Maintain", "## 9.")
+        for phrase in (
+            "Consolidate when these make current knowledge hard to find or use",
+            "Apply the changes the user asked for; ask only where meaning or permission is unresolved",
+            "useful negative evidence",
+            "Git keeps committed files, not ignored outputs or uncommitted work",
+            "Do not replace kept evidence with an unsupported summary",
+            "keep the constraint or check it served",
+            "Keep the material that supports it, and a route to that material",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, maintain)
+        review = self.section(skill, "## 12. Review", "## 13.")
+        self.assertIn("Inspect and propose; do not restructure yet", review)
+        self.assertIn("Rewrite the opening when the answer changes; do not append to it", skill)
 
     def test_upgrade_reconciles_overrides_and_lists_what_earlier_versions_left(self) -> None:
         """Every trial wrote overrides, and old wording and code outlived the text that caused them."""

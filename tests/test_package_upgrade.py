@@ -27,6 +27,7 @@ from scientific_project_context.project import (  # noqa: E402
 from scientific_project_context.resources import load_filesystem_resources  # noqa: E402
 
 DEV25 = ROOT / "tests" / "fixtures" / "release-0.1.0.dev25"
+DEV27 = ROOT / "tests" / "fixtures" / "release-0.1.0.dev27"
 PHRASINGS = f'{SKILL_TRIGGER_SEPARATOR} "refit the decay model".'
 
 
@@ -276,6 +277,89 @@ class UpgradeTests(unittest.TestCase):
 
         self.assertEqual(0o644, first.stat().st_mode & 0o777)
 
+
+
+class Dev27UpgradeTests(unittest.TestCase):
+    """Projects on dev27 receive the clarified routing bullet and context skill and keep their own text."""
+
+    CONTEXT_SKILL = ".agents/skills/spctx-project-context/SKILL.md"
+    CHANGE_SKILL = ".agents/skills/spctx-scientific-change/SKILL.md"
+
+    def setUp(self) -> None:
+        self.catalog = load_filesystem_resources(ROOT / "template")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.project = Path(self.tmp.name) / "project"
+        shutil.copytree(DEV27, self.project, ignore=shutil.ignore_patterns("README.md"))
+        for relative in (self.CONTEXT_SKILL, self.CHANGE_SKILL):
+            skill = self.project / relative
+            text = skill.read_text(encoding="utf-8")
+            description = parse_agent_skill_content(text.encode("utf-8")).description
+            skill.write_text(text.replace(description, f"{description} {PHRASINGS}", 1), encoding="utf-8")
+        agents = self.project / "AGENTS.md"
+        agents.write_text(
+            "# Our lab\n\nKeep raw data read-only.\n\n" + agents.read_text(encoding="utf-8") + "\nOur own closing rule.\n",
+            encoding="utf-8",
+        )
+        practice = self.project / ".context/scientific-practice.md"
+        practice.write_text(practice.read_text(encoding="utf-8") + "\nPatch-clamp recordings follow the lab protocol.\n", encoding="utf-8")
+        custom = self.project / ".agents/skills/lab-protocol/SKILL.md"
+        custom.parent.mkdir(parents=True)
+        custom.write_text("---\nname: lab-protocol\ndescription: Run the lab protocol.\n---\n\n# Lab Protocol\n", encoding="utf-8")
+        for name in AGENT_SKILLS:
+            description = parse_agent_skill_content(
+                (self.project / f".agents/skills/{name}/SKILL.md").read_bytes()
+            ).description
+            pointer = self.project / f".claude/skills/{name}/SKILL.md"
+            pointer.parent.mkdir(parents=True)
+            pointer.write_bytes(build_claude_skill_stub(name, description))
+
+    def run_cli(self, *args: str) -> dict[str, object]:
+        output = io.StringIO()
+        code = cli.main(["upgrade", str(self.project), *args, "--json"], catalog=self.catalog, stdout=output)
+        self.assertEqual(0, code)
+        return json.loads(output.getvalue())
+
+    def test_dev27_upgrades_only_what_changed_and_keeps_project_text(self) -> None:
+        before = snapshot(self.project)
+
+        planned = self.run_cli("--dry-run")
+        self.assertEqual(before, snapshot(self.project))
+        payload = self.run_cli()
+
+        self.assertEqual("upgraded", payload["result"])
+        actions = {(item["path"], item["region"]): item["action"] for item in payload["regions"]}
+        self.assertEqual(actions, {(i["path"], i["region"]): i["action"] for i in planned["regions"]})
+        self.assertEqual("replaced", actions[("AGENTS.md", "routing block")])
+        self.assertEqual("replaced", actions[(self.CONTEXT_SKILL, "skill body")])
+        self.assertEqual("replaced", actions[(self.CONTEXT_SKILL, "skill description")])
+        self.assertEqual("current", actions[(".context/scientific-practice.md", "scientific-practice core")])
+        self.assertEqual("regenerated", actions[(".claude/skills/spctx-project-context/SKILL.md", "Claude pointer")])
+        self.assertEqual([], payload["created_files"])
+        after = snapshot(self.project)
+        changed = sorted(path for path in after if after[path] != before.get(path))
+        self.assertEqual(
+            sorted(["AGENTS.md", self.CONTEXT_SKILL, ".claude/skills/spctx-project-context/SKILL.md"]),
+            changed,
+        )
+        agents = after["AGENTS.md"].decode("utf-8")
+        self.assertIn(CONTEXT_ROUTE_BLOCK, agents)
+        self.assertTrue(agents.startswith("# Our lab\n\nKeep raw data read-only.\n\n"))
+        self.assertEqual(
+            before["AGENTS.md"].split(CONTEXT_ROUTE_END.encode())[1],
+            after["AGENTS.md"].split(CONTEXT_ROUTE_END.encode())[1],
+        )
+        skill = parse_agent_skill_content(after[self.CONTEXT_SKILL])
+        packaged = parse_agent_skill_content(
+            self.catalog.get(f"template/{self.CONTEXT_SKILL}").content
+        )
+        self.assertEqual(f"{packaged.description} {PHRASINGS}", skill.description)
+        self.assertEqual(packaged.body, skill.body)
+        pointer = parse_agent_skill_content(after[".claude/skills/spctx-project-context/SKILL.md"])
+        self.assertEqual(skill.description, pointer.description)
+        result = health.check_project(self.catalog, self.project)
+        self.assertEqual({"broken": 0, "unfinished": 0, "noted": 0}, result.counts)
+        self.assertEqual("no_changes", self.run_cli()["result"])
 
 
 if __name__ == "__main__":

@@ -4,16 +4,16 @@ Purpose: explain the order of the next few product moves.
 Read when: planning beyond the current task.
 Update when: trial evidence changes the sequence or a real release effort begins.
 
-## Now - Observe dev27 in Ordinary Work
+## Now - dev28 in Ordinary Work
 
-Bring the author's trial repositories directly to dev27, then continue their
-normal work. The [evaluation plan](evaluation.md#next-useful-evidence) defines
-the observations and the short trial period. Use what it shows to choose the
-next change and whether to extend the trials.
+dev28 answers what several weeks of dev27 use and a predecessor system's report
+showed; [project.md](project.md#current-work) names its changes. The
+[evaluation plan](evaluation.md#next-useful-evidence) defines what to watch as
+projects move to dev28 and continue their normal work.
 
-Keep the packaged guidance and CLI stable during this observation period,
-apart from fixes for blocking problems. Root planning and context can be
-updated separately, without a package version bump.
+Keep the packaged guidance and CLI stable during that period, apart from fixes
+for blocking problems. Root planning and context can be updated separately,
+without a package version bump.
 
 ## Next - The Remaining Trial Questions
 

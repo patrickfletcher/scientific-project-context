@@ -9,7 +9,7 @@ Work is exploratory unless `.context/project.md` lists it under what later work 
 
 - Move quickly, and keep negative and odd results.
 - Give each consequential choice a one-line reason where you make it.
-- Write no review marker, review document, or evidence record. Say in your reply what the work showed and that it is provisional.
+- No review marker, review document, or formal evidence record is required; do not add them by default. Keep useful observations and requested research notes. Say in your reply what the work showed and that it is provisional.
 - Before a side investigation, name the decision it could change. If it could change none, list it as a lead.
 
 Update context only when work changes an answer, the current focus, a protected input, or what later work depends on. Rewrite that part in place. Keep run history, unchanged items, and approvals in Git and the conversation. After you add, rename, or remove a document under `.context/`, run `spctx sync-index .`. The index is generated; never edit it by hand.
@@ -33,9 +33,9 @@ This repository uses Scientific Project Context on itself. Root-specific facts a
 - **What this project is**: the Scientific Project Context product — an eight-file Markdown starter including four Agent Skills, and the `spctx` CLI. See `.context/project.md` for current state and open decisions.
 - **Environment**: `.venv/` at the repository root, where `spctx` is installed. Do not substitute system Python.
 - **Run and test**: from the repository root — `python -m unittest discover -s tests` and `python -m compileall -q src tools`.
-- **Reinstall after changing packaged resources**: `python -m pip install .`, then `spctx --version`. The current `.venv/` has no pip; use `uv pip install . --python .venv\Scripts\python.exe` there.
-- **Verify built artifacts**: `python tools\check_package_artifacts.py --source-root . --direct-wheel <wheel> --sdist <sdist> --sdist-wheel <sdist-built-wheel>`.
-- **After tagging a release**: record its packaged-text digests with `python tools/record_release_digests.py <ref>=<version> ...`, listing every release from `8315b53=0.1.0.dev22` on and never the current source version. `check` and `upgrade` recognize only recorded versions.
+- **Reinstall after changing packaged resources**: `python -m pip install .`, then `spctx --version`. This checkout's `.venv/` has no pip; there, use `uv pip install . --python .venv/bin/python` (`.venv\Scripts\python.exe` on Windows).
+- **Verify built artifacts**: `python tools/check_package_artifacts.py --source-root . --direct-wheel <wheel> --sdist <sdist> --sdist-wheel <sdist-built-wheel>`.
+- **After a release commit**: record its packaged-text digests with `python tools/record_release_digests.py <ref>=<version> ...`, listing every release from `8315b53=0.1.0.dev22` on and never the current source version. `check` and `upgrade` recognize only recorded versions.
 - **Shipped writing**: follow `.context/glossary.md`; `python tools/style_metrics.py` reports sentence lengths, and the starter tests hold procedural sentences to 25 words.
 - **Context tools**: `spctx check .` after changing context files; `spctx sync-index . --dry-run` then `spctx sync-index .` when a context document is added, renamed, or removed, or its opening lines change; `spctx upgrade . --dry-run` after the template changes, to see what an adopting project would receive.
 - **Protected inputs**: packaged resources in `template/` and recorded trial observations in `.context/evaluation.md`. Changing them requires explicit review.
@@ -59,6 +59,8 @@ When guidance conflicts, use this order:
 4. Existing code, tests, public docs, and established repository conventions.
 5. Reference material or Git history when current sources are insufficient.
 6. Engineering judgment, with important uncertainty visible.
+
+Treat saved memories as shortcuts to check against current repository evidence. If they disagree, follow this order and report the discrepancy.
 
 ## Working Style
 

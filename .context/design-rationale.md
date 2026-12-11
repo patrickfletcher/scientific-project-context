@@ -22,7 +22,7 @@ Add IDs, relationship types, or other machine metadata only when a concrete cons
 
 Simple analyses and maintained scientific libraries need different amounts of durable context, but they can share the same entry point. Facts remain in `.context/project.md` until they persist across sessions, update independently, and materially harm its scanability. Existing issue trackers, public docs, data dictionaries, test plans, and scientific specifications remain authoritative when they already work.
 
-This avoids both extremes: a universal documentation tree and an unstructured project notebook. Navigation is added only after several focused sources make selection non-obvious.
+This avoids both extremes: a universal documentation tree and an unstructured project notebook. The generated index ships from the start and costs nothing to keep, so a focused source is findable the moment it exists; the judgment is whether to write the source, not whether to list it.
 
 ## Why Activation Is a Route, Not a Rewrite
 
@@ -36,7 +36,7 @@ Current context should answer what is true and useful now. Rationale and evidenc
 
 ## Why Scientific Checks Sit Beside Work
 
-Scientific risk is easiest to miss when implementation appears mechanically successful. Material work therefore names the main failure mode and the smallest executable check capable of exposing it, including the expected result, tolerance, property, or failure signal. Evidence records retain enough identity and limits to explain what was actually observed and what becomes stale after a relevant change.
+Scientific risk is easiest to miss when implementation appears mechanically successful. Work that later work depends on therefore names the main failure mode and the smallest executable check capable of exposing it, including the expected result, tolerance, property, or failure signal. Its evidence record scales with that use: one dated sentence for a result depended on inside the project, and full identity and limits for a published one. Exploratory work owes no check or record; it keeps its negative and odd results and says it is provisional.
 
 Tests and generated output are not automatically scientific evidence. Protected inputs, curated decisions, model meaning, calibration, validation status, and claims remain review-owned.
 

@@ -1,12 +1,12 @@
 ---
 name: spctx-project-context
-description: Set up or repair a project's working context so the next contributor or session can pick the work up safely. Use when asked to "initialize" or "set up context" in a repository, retrofit an existing project, install a new version of scientific-project-context (`spctx`) or bring a project up to date after one, refresh context that no longer matches the code or data, decide whether a topic needs its own document, review whether the context still serves the work, or retire a stale document. Do not use for ordinary implementation, analysis changes, or writing public documentation.
+description: Set up or repair a project's working context so the next contributor or session can pick the work up safely. Use when asked to "initialize" or "set up context" in a repository, retrofit an existing project, install a new version of scientific-project-context (`spctx`) or bring a project up to date after one, refresh context that no longer matches the code or data, consolidate context that grew during exploration, decide whether a topic needs its own document, review whether the context still serves the work, or retire a stale document. Do not use for ordinary implementation, analysis changes, or writing public documentation.
 ---
 
 # Project Context
 
 Purpose: establish, activate, refresh, separate, review, retire, or upgrade compact and trustworthy project context without making documentation the project.
-Use when: initializing or retrofitting a project, repairing stale context, deciding whether recurring detail needs its own document, reviewing the context, retiring a document, or upgrading after a new `spctx` version.
+Use when: initializing or retrofitting a project, repairing stale context, consolidating context after exploration, deciding whether recurring detail needs its own document, reviewing the context, retiring a document, or upgrading after a new `spctx` version.
 
 A routine in-place update of an answer or the current focus needs no skill.
 
@@ -16,7 +16,7 @@ applies. Say it again when the mode changes.
 ## Modes
 
 - **initialize**: establish the minimum context for the next meaningful step.
-- **refresh**: reconcile the context with the repository as it is now.
+- **refresh**: reconcile the context with the repository as it is now, including a consolidation the user asked for.
 - **separate**: move one recurring topic from the compact context into its own context document.
 - **retire**: remove a context document after moving anything still current to where it belongs.
 - **localize**: record this project's field conventions, review requirements, and evidence expectations in the practice contract.
@@ -78,7 +78,9 @@ detail gets copied into all three places, and then none of them can be trusted.
 
 Each durable fact gets one home, and the other places link to it. A fact can
 be operational and scientifically material, such as a protected input. Put its
-one-line rule in the instruction file and its reasons in context.
+one-line rule in the instruction file and its reasons in context. A route may
+name paths, so an agent reaches the relevant constraint before editing those
+files.
 
 The index follows the same rule. `.context/index.md` holds
 it, generated from the opening lines of every Markdown file under `.context/`.
@@ -107,6 +109,7 @@ this skill, and `spctx-scientific-change`.
 
 - **New project with the packaged `AGENTS.md`**: the route is active once initialization is applied.
 - **Retrofit**: keep the existing instructions. Compare them with the routing block that `spctx init` reports, and resolve real conflicts. Ask whoever maintains the instructions to approve adding only that block. Replace an earlier SPCTX routing block; do not add a second one.
+- **Existing context and procedures**: they stay usable while a requested conversion is planned. No flat layout or particular document names are required; keep names and folders that work. Renaming is not consolidation. Keep instructions for a host until their replacement has worked in a real session.
 - **After a retrofit's route is active**: offer the packaged instruction sections one at a time, rewritten for this project. The user may refuse any of them. `spctx init . --dry-run` prints the packaged file. Start with `Project Essentials`. Link to an existing conventions file instead of restating it, and keep no second copy of the instruction file.
 - **Skill discovery**: confirm that the agents in use discover `.agents/skills/`. A file that exists is not evidence of behavior.
 - **Claude Code**: it reads nothing under `.agents/`, and it reads `AGENTS.md` only when no `CLAUDE.md` exists above the working directory. `spctx init . --claude` adds pointer skills under `.claude/skills/` with the same descriptions. If a `CLAUDE.md` exists, ask whoever maintains it to add an `@AGENTS.md` import line instead of a second copy of the instructions.
@@ -144,6 +147,11 @@ Start every context document with short `Purpose`, `Read when`, and
 without opening every document. The third tells the next editor when the
 document needs to change.
 
+A long document may open with a short paragraph stating its current answer and
+main limit. Usually one to three short sentences suffice. Keep detailed findings
+and exceptions in the body. Rewrite the opening when the answer changes; do not
+append to it. Add nothing if the first paragraph already does this.
+
 ## 5. Ask Only What the Project Cannot Show
 
 Ask a small batch of questions, and only about facts or decisions the project
@@ -173,7 +181,8 @@ or public specification already holds the fact, use it.
 
 A record that gains an entry each time a run finishes is a log, not context,
 even when it meets all three conditions. Leave run records beside the outputs,
-written by the code that produced them, and leave history to Git. A context
+written by the code that produced them. Keep useful research notes beside the
+work they describe, and leave other history to Git. A context
 document's `Update when` line names a change in what it says is true, such as an
 answer, a method, or a decision. It does not name an event such as a run
 finishing. Logs also take these shapes:
@@ -188,7 +197,7 @@ outside them. Delete it when the deliverables land.
 Split by why a passage changes, not by how long a document is:
 
 - A passage that changes with the project's state stays in context. Examples are a judgment made, a decision taken, a priority moved, or a question answered.
-- A passage that changes only when an outside source, firmware, or tool code changes is reference or tool documentation. Put it beside what it describes, or under `docs/`.
+- A passage that changes only when an outside source, firmware, or tool code changes is reference or tool documentation. Put it beside what it describes, or under `docs/`. If `docs/` is published, keep internal reference beside the work or in another unpublished folder.
 - A passage that says how to run a procedure, or how a number was obtained, belongs beside the procedure or in a record.
 
 Context keeps the finding and a link. Copy a measured number or a decision into
@@ -237,9 +246,10 @@ log.
 
 If a document has already become a log, rewrite it as current state. Do not
 trim entries: trimming leaves the style for the next session to copy. Keep the
-current answers, their limits, and what is still open, and let Git hold the
-rest. If an instruction or an `Update when` line asks for an entry per run,
-change that rule too, or the log grows back.
+current answers, their limits, and what is still open. Move records that support
+them beside the work, and let Git hold the rest once it is committed. If an
+instruction or an `Update when` line asks for an entry per run, change that rule
+too, or the log grows back.
 
 The work may have made later work depend on something new, such as a choice, a
 parameter, a calibration, or an exclusion. If so, propose adding it to the list
@@ -260,12 +270,41 @@ the two statements serve different readers or moments. An example is a one-line
 rule in the instruction file and its reasons in context. Never resolve it by
 rewording one copy.
 
+Exploration can leave competing explanations, terms, and procedures.
+Consolidate when these make current knowledge hard to find or use. For a
+substantial consolidation, use section 12 or a relevant recent review. Apply the
+changes the user asked for; ask only where meaning or permission is unresolved.
+
+Keep each current conclusion, its limits, the reason for a consequential choice,
+and useful negative evidence. Give each a home by section 6, and keep existing
+names and folders that work:
+
+- a current conclusion and its limit: context, with a short route to the detail;
+- the reason for a choice: where that choice is already explained;
+- observations, supporting records, and provenance: beside the work they support;
+- superseded plans: Git, once what they still hold has a home.
+
+Git keeps committed files, not ignored outputs or uncommitted work. Before you
+retire a source, keep its supporting material and a route to it. Do not replace
+kept evidence with an unsupported summary. Say briefly in your report what you
+left out that matters; keep no permanent list of it. A result from retired code
+can stay as a historical result. Retiring the code does not make it false or
+require a rerun.
+
+When you simplify a procedure, keep the constraint or check it served. If
+scientific interpretations conflict, keep the disagreement visible and ask.
+You need not ask before correcting a stale fact that can be checked
+mechanically. When a term changes, update all affected guidance together, and
+use the existing glossary. Leave code, including API and data names, alone
+unless the user asks to change it. Retire emptied documents with the steps
+below.
+
 To retire a context document:
 
 1. Find any rule, decision, evidence, uncertainty, or route in it that still matters.
-2. Move each still-current item to the context or public document where it belongs, without duplicating it.
+2. Move each still-current item to the context or public document where it belongs, without duplicating it. Keep the material that supports it, and a route to that material.
 3. Run `spctx check . --inventory`. It lists every file in the repository that names the document, including code, notebooks, scripts, and configuration. Fix or report each one. Repoint links and anchors that lead to it.
-4. Remove the document from the working tree. Leave superseded plans and narrative to Git, unless project governance requires a separate record.
+4. Remove the document from the working tree. Leave superseded plans and narrative to Git once they are committed, unless project governance requires a separate record.
 5. Run `spctx sync-index .` so the index drops it, then `spctx check .`.
 
 ## 9. Upgrade to a New Package Version
@@ -374,6 +413,7 @@ restructure yet.
    - stale statements and numbers copied from where they live;
    - session dates used to identify evidence;
    - plans kept in several places, and broken links;
+   - openings that have grown into a second copy of the body;
    - what step 9 of the upgrade lists.
 5. Propose fixes in order of cost. Start with contradictions and stale lines. Then give each repeated fact one home. Last, propose any split or move by the rule in section 6.
 6. Write the result as a short dated report outside `.context/`, or in your reply, leading with the contradictions.

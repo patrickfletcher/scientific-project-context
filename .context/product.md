@@ -85,7 +85,7 @@ AGENTS.md
 ```
 
 - `AGENTS.md` carries project authority and collaboration conventions, a compact versioned route to current context and its maintenance workflows, the project essentials an agent needs before acting (environment activation, test and tool invocation, protected inputs in one line, repository coding conventions or a route to an existing convention source, and where `spctx` is installed), and where each kind of fact lives. It is the scarce budget: everything an on-demand skill can own has been moved out of it.
-- `.context/index.md` is the index and only the index: a packaged heading, then a link to every other Markdown file under `.context/`, in any folder, with the `Purpose` and `Read when` lines from its top. `init` writes it, listing whatever documents already exist, and `sync-index` regenerates it. The routing block sends agents to it at the start of work alongside `project.md`, so one parallel read gives both the current state and the map.
+- `.context/index.md` is the index and only the index: a packaged heading, then a link to every other Markdown file under `.context/`, in any folder, with the `Purpose` and `Read when` lines from its top. `init` writes it, listing whatever documents already exist, and `sync-index` regenerates it. The routing block asks agents to read `project.md` at the start of work and names the index as the list of every other document; the index's own `Read when` line asks for it alongside `project.md`, so one parallel read can give both the current state and the map.
 - `.context/scientific-practice.md` carries the stable, relevance-gated scientific contract: decisions and protected material, what will depend on the result and the evidence each level owes, protected material and permitted use, questions and methods, provenance and uncertainty, discriminating checks, evidence and staleness, and claim boundaries.
 - `.context/project.md` is the compact project-specific application: purpose, materials and entry points, current work, protected material, main scientific risk, useful check, current findings and limits, what later work depends on, unresolved questions, and sharing intent. That list carries the intended-use levels in practice; its field was titled "relies on" before dev27, and `check` reads both titles: the default is exploratory, only the exceptions are named, and a change that touches nothing on the list needs no ceremony.
 - `spctx-project-context` activates, initializes, refreshes, separates, reviews, and retires context, lists what earlier versions left behind during an upgrade, records the project's own field conventions in the practice contract outside the managed core, and tunes the skill trigger descriptions to the project's own vocabulary.
@@ -98,7 +98,7 @@ The four skills divide by the kind of work rather than by document type: establi
 
 Design \u2014 choosing what observation would discriminate between competing explanations \u2014 is deliberately left to people. It is the highest-leverage scientific moment and the one where a plausible generated answer does the most damage, so the contract asks for a discriminating check and an expected signal rather than offering a procedure for inventing them.
 
-Trigger descriptions ship generic and are project-owned afterward. `spctx` never overwrites them and checks only their structure, so tuning them to the project's real vocabulary is safe; `spctx-project-context` includes that step. Current guidance identifies `description` as the routing contract, which makes project-specific phrasing the cheapest available accuracy improvement.
+Trigger descriptions ship generic. The packaged part, up to `Also use for requests such as:`, tracks the package: `upgrade` replaces it when it holds a recorded release's text. The project's own phrasings follow that separator, no command rewrites them, and `check` reads only their structure, so tuning them to the project's real vocabulary is safe; `spctx-project-context` includes that step. Current guidance identifies `description` as the routing contract, which makes project-specific phrasing the cheapest available accuracy improvement.
 
 Every document under `.context/` is listed, so the index never has to be judged worth creating, and a project cannot end up with documents nobody can find. Earlier versions wrote the index only once several documents existed, read only `.context/` and one subfolder, and let a project write its own routes around the generated list; in T2 that produced a hand-written list beside the generated one, a third list in the compact file, and a fourth in a subfolder, while the generated one fell behind. A project-specific document should still be created directly when it is the clearest home. Current context sources begin with short `Purpose`, `Read when`, and `Update when` lines: the index shows the first two, and the third tells the next editor when the document needs changing.
 
@@ -114,7 +114,7 @@ The prescribed layout stops at the eight starter files. Everything else under `.
 | Current application | `.context/project.md` and only necessary focused sources | States what is true, uncertain, protected, active, and next. |
 | Stable safeguards | `.context/scientific-practice.md` | Defines the relevance-gated scientific contract without duplicating project facts. |
 | Agent Skills | `.agents/skills/` | Exposes concise trigger metadata and the complete procedures for context maintenance and scientifically material work. |
-| Bounded mechanics | `spctx check` and `spctx sync-index` | Checks exact structure and regenerates the index of context documents. |
+| Bounded mechanics | `spctx check`, `spctx sync-index`, and `spctx upgrade` | Checks exact structure, regenerates the index of context documents, and replaces packaged text a recorded release shipped. |
 
 Files on disk are not adoption. Reliable self-maintenance requires the compact route in an instruction surface that the agents in use actually discover. New projects receive the complete route in the packaged `AGENTS.md`. For retrofits, initialization must preserve existing instructions, identify the actual discovery surface with an agent or user, and ask the project authority to approve the smallest compatible route after conflict review; full-file replacement is neither required nor allowed by the CLI. Project context and the canonical skills remain the single authority. If no durable route is approved, the honest state is `manual_activation_required`.
 
@@ -126,7 +126,7 @@ Successful initialization presents the same bounded command inventory through tw
 
 Agent Skills discovery is part of the starter contract. Current Codex and VS Code documentation both support `.agents/skills/`, so the four skills are always installed there for the primary Codex-plus-Copilot use case. Their YAML frontmatter contains only the portable required `name` and trigger-oriented `description`; each body is the complete canonical procedure. Host-specific or experimental fields are omitted unless a demonstrated behavior requires and validates them.
 
-Claude Code is the second primary target and reads no path under `.agents/`, so `--claude` adds one generated pointer per skill under `.claude/skills/`: the same description, and a body that routes to the canonical file. Claude Code reads `AGENTS.md` directly while the project has no `CLAUDE.md`, so the instruction file needs no second copy; where a `CLAUDE.md` exists, the report asks for an `@AGENTS.md` import line and never edits it. Two copies of a procedure would drift, so no procedure body is ever duplicated to reach a host, and a pointer that no longer agrees with its skill is reported. Apart from this bounded pointer, the CLI generates and manages no alternate skill root. Occupied canonical skills and occupied pointers remain project-owned and are not overwritten. Context documents are not skills: they retain visible `Purpose`, `Read when`, and `Update when` guidance rather than duplicating it into universal YAML metadata without a defined consumer and versioned schema.
+Claude Code is the second primary target and reads no path under `.agents/`, so `--claude` adds one generated pointer per skill under `.claude/skills/`: the same description, and a body that routes to the canonical file. Claude Code reads `AGENTS.md` directly while the project has no `CLAUDE.md`, so the instruction file needs no second copy; where a `CLAUDE.md` exists, the report asks for an `@AGENTS.md` import line and never edits it. Two copies of a procedure would drift, so no procedure body is ever duplicated to reach a host, and a pointer that no longer agrees with its skill is reported. Apart from this bounded pointer, the CLI generates and manages no alternate skill root. `init` never overwrites an occupied skill or pointer. `upgrade` replaces only the packaged regions of the four packaged skills, and regenerates a pointer with its skill's description only while the pointer is still an unedited generated stub; an edited pointer is reported, and any other skill is left alone. Context documents are not skills: they retain visible `Purpose`, `Read when`, and `Update when` guidance rather than duplicating it into universal YAML metadata without a defined consumer and versioned schema.
 
 Generated index entries contain a relative link to the document and, when both are present, the bounded `Purpose` and `Read when` values near the start of that document. Missing or over-long guidance stays visible as a structural warning and a link-only entry. The index is generated navigation; the documents remain authoritative. Text a project adds to the index is reported, and `sync-index` stops rather than discard it, naming where the text should go instead.
 
@@ -169,15 +169,18 @@ maintainer context.
 The experimental installed package provides resource identity, safe gap-filling
 project initialization, bounded context-index synchronization, and a read-only
 state report. No supported public release, stable Python API, automatic
-migration, or compatibility promise exists yet. Projects own every occupied
-file; no tool may overwrite or semantically migrate it.
+migration, or compatibility promise exists yet. `init` retains every occupied
+file. `upgrade` replaces only the tracked regions below, and only where they
+hold a recorded release's text. No tool semantically migrates a project's files.
 
 `.context/` is the project-context namespace used by the package, starter template,
 and this repository itself. Pre-dev13 `.design/` projects are
 not interpreted as current context or migrated automatically: project owners must
 rename the directory and update their project-owned routes before checking the
 result. This keeps the pre-1.0 namespace change explicit and preserves the rule
-that tools do not overwrite or semantically migrate occupied project files.
+that tools do not semantically migrate project files. Since dev28, `check`
+reports a backticked path under `.design/` once `.context/` has replaced it,
+so a route the rename missed surfaces; it rewrites nothing.
 
 ### Managed and Project-Owned Regions
 
@@ -188,8 +191,9 @@ packaged trigger categories from every skill description and nothing detected it
 
 | File | Tracks the installed package | Project-owned |
 | --- | --- | --- |
-| `.agents/skills/*/SKILL.md` | the body, and the description up to `Also use for requests such as:` | everything from that separator onward |
-| `.claude/skills/*/SKILL.md` | nothing; generated once from the skill it points at | everything, with `DH-SKILL-004` reporting disagreement |
+| `.agents/skills/spctx-*/SKILL.md`, the four packaged skills | the body, and the description up to `Also use for requests such as:` | everything from that separator onward |
+| Any other skill under `.agents/skills/` | nothing | everything |
+| `.claude/skills/spctx-*/SKILL.md` | the whole pointer, while it is still an unedited generated stub | an edited pointer: `upgrade` reports it and rewrites nothing, and `DH-SKILL-004` reports disagreement with its skill |
 | `.context/scientific-practice.md` | the marked core | everything outside the markers |
 | `AGENTS.md` | the marked routing block | everything else |
 | `.context/index.md` | the whole file: the packaged heading, and a list generated from the documents | nothing; text added around the list is reported, never discarded |

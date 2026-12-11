@@ -490,6 +490,7 @@ class PackageHealthCliTests(unittest.TestCase):
         human = io.StringIO()
         cli.main(["check", str(self.project), "--inventory"], catalog=self.catalog, stdout=human)
         self.assertIn("Names of context documents that are not there: 1", human.getvalue())
+        self.assertIn("1 dated lines, 1 Markdown link;", human.getvalue())
 
     def test_inventory_reads_directories_a_whitelist_gitignore_keeps(self) -> None:
         (self.project / "docs").mkdir()
@@ -515,6 +516,148 @@ class PackageHealthCliTests(unittest.TestCase):
         self.assertEqual(
             ["docs/run.md"],
             [i["evidence"] for i in payload["findings"] if i["check_id"] == "DH-LINK-001"],
+        )
+
+    def append(self, relative: str, text: str) -> None:
+        path = self.project / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        before = path.read_text(encoding="utf-8") if path.exists() else ""
+        path.write_text(before + text, encoding="utf-8")
+
+    def path_findings(self, payload: dict[str, object], check_id: str) -> list[tuple[str, str]]:
+        return [(i["path"], i["evidence"]) for i in payload["findings"] if i["check_id"] == check_id]
+
+    def test_every_missing_path_and_link_is_kept_and_the_human_report_shows_eight_of_each(self) -> None:
+        """A cap of eight hid every later finding, including ones in instructions and public docs."""
+
+        (self.project / "src").mkdir()
+        (self.project / "CONTRIBUTING.md").write_text("Run `src/later.py`.\n", encoding="utf-8")
+        (self.project / "README.md").write_text("# Fixture\n\nSee [the guide](docs/guide.md).\n", encoding="utf-8")
+        for in_context, more in ((7, None), (10, 3)):
+            with self.subTest(in_context=in_context):
+                (self.project / ".context" / "steps.md").write_text(
+                    "# Steps\n\nPurpose: steps.\nRead when: steps.\nUpdate when: a step changes.\n\n"
+                    + "".join(
+                        f"Step {n} runs `src/gone{n}.py`; see [step {n}](gone{n}.md).\n"
+                        for n in range(in_context)
+                    ),
+                    encoding="utf-8",
+                )
+                apply_index_sync(plan_index_sync(self.catalog, self.project))
+
+                _, payload = self.run_json()
+
+                stale = self.path_findings(payload, "DH-STALE-001")
+                links = self.path_findings(payload, "DH-LINK-001")
+                self.assertEqual(in_context + 1, len(stale))
+                self.assertEqual(("CONTRIBUTING.md", "src/later.py"), stale[-1])
+                self.assertEqual(in_context + 1, len(links))
+                self.assertEqual(("README.md", "docs/guide.md"), links[-1])
+                self.assertEqual(len(stale) + len(links), len(payload["findings"]))
+                self.assertEqual(len(payload["findings"]), payload["observed"][health.UNFINISHED])
+
+                human = io.StringIO()
+                cli.main(["check", str(self.project)], catalog=self.catalog, stdout=human)
+                text = human.getvalue()
+                self.assertEqual(8, text.count("(DH-STALE-001)"))
+                self.assertEqual(8, text.count("(DH-LINK-001)"))
+                if more is None:
+                    self.assertNotIn("more DH-", text)
+                else:
+                    self.assertIn(f"- {more} more DH-STALE-001 observations in `--json`", text)
+                    self.assertIn(f"- {more} more DH-LINK-001 observations in `--json`", text)
+
+    def test_paths_written_relative_to_their_document_are_read_from_its_folder(self) -> None:
+        (self.project / "src").mkdir()
+        (self.project / "src" / "present.py").write_text("", encoding="utf-8")
+        (self.project / ".context" / "method.md").write_text(
+            "# Method\n\nPurpose: the method.\nRead when: changing it.\nUpdate when: it changes.\n",
+            encoding="utf-8",
+        )
+        apply_index_sync(plan_index_sync(self.catalog, self.project))
+        (self.project / ".gitignore").write_text("src/local/\n", encoding="utf-8")
+        self.append(
+            ".context/project.md",
+            "\nSee `./method.md`, `./gone.md`, `../src/present.py`, `../src/missing.py`, "
+            "`../src/local/run.py`, `../../outside/file.md`, `src/../src/odd.py`, "
+            "and `src/also_missing.py`.\n"
+            "The old `../src/old.py` is at commit `abc1234`.\n"
+            "\n```text\n`../src/fenced.py`\n```\n",
+        )
+        self.append(".github/instructions/run.instructions.md", "Run `../../src/tool.py`; read `./notes.md`.\n")
+
+        _, payload = self.run_json()
+
+        self.assertEqual(
+            [
+                (".context/project.md", "./gone.md"),
+                (".context/project.md", "../src/missing.py"),
+                (".context/project.md", "src/also_missing.py"),
+                (".github/instructions/run.instructions.md", "../../src/tool.py"),
+                (".github/instructions/run.instructions.md", "./notes.md"),
+            ],
+            self.path_findings(payload, "DH-STALE-001"),
+        )
+
+    def test_a_path_under_the_earlier_context_folder_is_reported_once_that_folder_is_gone(self) -> None:
+        self.append(
+            ".context/project.md",
+            "\nThe plan is in `.design/plan.md` and `../.design/notes.md`; "
+            "a proposed tree would hold `proposed/new.md`.\n"
+            "The old summary `.design/summary.md` is at commit `abc1234`.\n",
+        )
+
+        _, payload = self.run_json()
+
+        stale = [i for i in payload["findings"] if i["check_id"] == "DH-STALE-001"]
+        self.assertEqual([".design/plan.md", "../.design/notes.md"], [i["evidence"] for i in stale])
+        self.assertIn("earlier versions", stale[0]["message"])
+
+        (self.project / ".design").mkdir()
+        _, payload = self.run_json()
+
+        stale = [i for i in payload["findings"] if i["check_id"] == "DH-STALE-001"]
+        self.assertEqual([".design/plan.md", "../.design/notes.md"], [i["evidence"] for i in stale])
+        self.assertNotIn("earlier versions", stale[0]["message"])
+
+    def test_known_instruction_files_are_checked_and_nothing_outside_them_is_read(self) -> None:
+        (self.project / "src").mkdir()
+        self.append("AGENTS.md", "\nRun `src/agents_tool.py`.\n")
+        self.append("CONTRIBUTING.md", "Run `src/contributing_tool.py`.\n")
+        self.append(
+            ".github/instructions/a.instructions.md",
+            "Run `src/scoped_tool.py`; see [the guide](../../docs/guide.md).\n",
+        )
+        self.append(".github/instructions/style.mdc", "Run `src/mdc_tool.py`.\n")
+        self.append(".github/copilot-instructions.md", "Run `src/ignored_tool.py`.\n")
+        self.append(".cursorrules", "Run `src/cursorrules_tool.py`.\n")
+        (self.project / ".gitignore").write_text(".github/copilot-instructions.md\n", encoding="utf-8")
+        outside = self.root / "outside"
+        (outside / "rules").mkdir(parents=True)
+        (outside / "CLAUDE.md").write_text("Run `src/linked_tool.py`.\n", encoding="utf-8")
+        (outside / "rules" / "linked.md").write_text("Run `src/ancestor_tool.py`.\n", encoding="utf-8")
+        try:
+            (self.project / "CLAUDE.md").symlink_to(outside / "CLAUDE.md")
+            (self.project / ".cursor").symlink_to(outside, target_is_directory=True)
+        except OSError as exc:
+            self.skipTest(f"symlink creation is unavailable: {exc}")
+
+        _, payload = self.run_json()
+
+        stale = [i for i in payload["findings"] if i["check_id"] == "DH-STALE-001"]
+        self.assertEqual(
+            [
+                ("AGENTS.md", "src/agents_tool.py"),
+                (".github/instructions/a.instructions.md", "src/scoped_tool.py"),
+                ("CONTRIBUTING.md", "src/contributing_tool.py"),
+            ],
+            [(i["path"], i["evidence"]) for i in stale],
+        )
+        self.assertEqual({"routing"}, {i["category"] for i in stale})
+        self.assertTrue(all(i["message"].startswith("An instruction file") for i in stale))
+        self.assertEqual(
+            [(".github/instructions/a.instructions.md", "../../docs/guide.md")],
+            self.path_findings(payload, "DH-LINK-001"),
         )
 
     def test_command_syntax_in_inline_code_is_not_an_unanswered_prompt(self) -> None:

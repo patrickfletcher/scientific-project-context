@@ -34,6 +34,10 @@ from .project import (
 
 REPORT_SCHEMA_VERSION = 17
 REPEATED_PASSAGES_SHOWN = 8
+# Checks that can report many paths at once. JSON keeps every one; the human
+# report shows this many of each and says how many more `--json` holds.
+PATH_FINDINGS_SHOWN = 8
+PATH_FINDING_CHECKS = frozenset({"DH-STALE-001", "DH-LINK-001"})
 HEALTH_VALIDATION_BOUNDARY = (
     "structure only; this does not check whether the science is right, whether the "
     "work reproduces elsewhere, or whether anything is ready to publish"
@@ -1006,9 +1010,10 @@ def _render_inventory(inventory: object) -> list[str]:
         shown = ", ".join(f"`{name}`" for name in named_by[:4])
         if len(named_by) > 4:
             shown += f", and {len(named_by) - 4} more"
+        links = int(item["links_out"])
         lines.append(
             f"  - `{item['path']}`: {int(item['words']):,} words, {item['sections']} sections, "
-            f"{item['dated_lines']} dated lines, {item['links_out']} links out; "
+            f"{item['dated_lines']} dated lines, {links} Markdown link{'' if links == 1 else 's'}; "
             + (f"named by {shown}" if named_by else "named by no other file")
         )
         lines.append(f"    - Update when: {item['update_when'] or 'missing'}")
@@ -1080,21 +1085,37 @@ def render_human(report: Mapping[str, object]) -> str:
                 lines.append(f"  - {hidden} more in `--json`")
 
         findings = report.get("findings")
-        finding_values = findings if isinstance(findings, list) else []
+        finding_values = [
+            finding
+            for finding in (findings if isinstance(findings, list) else [])
+            if isinstance(finding, Mapping)
+        ]
+        path_totals: dict[str, int] = {}
         for finding in finding_values:
-            if not isinstance(finding, Mapping):
-                continue
+            if finding["check_id"] in PATH_FINDING_CHECKS:
+                path_totals[finding["check_id"]] = path_totals.get(finding["check_id"], 0) + 1
+        path_shown: dict[str, int] = {}
+        for finding in finding_values:
+            check_id = finding["check_id"]
+            if check_id in PATH_FINDING_CHECKS:
+                if path_shown.get(check_id, 0) >= PATH_FINDINGS_SHOWN:
+                    continue
+                path_shown[check_id] = path_shown.get(check_id, 0) + 1
             location = str(finding["path"])
             if finding.get("line") is not None:
                 location += f":{finding['line']}"
             lines.extend(
                 [
-                    f"- {finding['severity']} `{location}` ({finding['check_id']})",
+                    f"- {finding['severity']} `{location}` ({check_id})",
                     f"  - {finding['message']}",
                     f"  - Found: {finding['evidence']}",
                     f"  - Next: {finding['next_action']}",
                 ]
             )
+            if check_id in PATH_FINDING_CHECKS and path_shown[check_id] == PATH_FINDINGS_SHOWN:
+                hidden = path_totals[check_id] - PATH_FINDINGS_SHOWN
+                if hidden > 0:
+                    lines.append(f"- {hidden} more {check_id} observations in `--json`")
 
         lines.extend(_render_inventory(report.get("inventory")))
 
